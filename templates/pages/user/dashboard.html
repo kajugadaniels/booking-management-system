@@ -88,5 +88,153 @@
                 </div>
             </div>
         </div>
+
+        <div class="row mt-4">
+            <div class="col-xl-6 col-lg-12">
+                <div class="my-listing-table wrap-listing">
+                    <div class="cart-table">
+                        <div class="title-listing">
+                            <h5 class="title">
+                                My Room Bookings
+                            </h5>
+                            <div class="text">
+                                Here are your recent room bookings.
+                            </div>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Room</th>
+                                    <th>Hotel</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for booking in recent_rooms %}
+                                    <tr>
+                                        <td>
+                                            <div class="shop-cart-product">
+                                                <div class="shop-product-cart-img" style="width: 120px; height: 105px; overflow: hidden;">
+                                                    {% if booking.room.images.first %}
+                                                        <img src="{{ booking.room.images.first.image.url }}" alt="" style="height: 100%; width: 100%; object-fit: cover; display: block;">
+                                                    {% else %}
+                                                        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQVQfxEyRp184pVTen_MQe-LEqhLZxhWAWj9A&s" alt="" style="height: 100%; width: 100%; object-fit: cover; display: block;">
+                                                    {% endif %}
+                                                </div>
+                                                <div class="shop-product-cart-info">
+                                                    <h3>
+                                                        <a href="#" title="{{ booking.room.name }}">
+                                                            {{ booking.room.name }}
+                                                        </a>
+                                                    </h3>
+                                                    <p>
+                                                        {{ booking.room.room_type|capfirst }} - {{ booking.room.bed_type|capfirst }}
+                                                    </p>
+                                                    <div class="price">
+                                                        <span>
+                                                            ${{ booking.total_price }}
+                                                        </span>
+                                                        <small>
+                                                            Per Night
+                                                        </small>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span>
+                                                {{ booking.room.hotel.name }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span>
+                                                {{ booking.status|capfirst }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="6" class="text-center">No room bookings found.</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-6 col-lg-12">
+                <div class="my-listing-table wrap-listing">
+                    <div class="cart-table">
+                        <div class="title-listing">
+                            <h5 class="title">
+                                My Car Bookings
+                            </h5>
+                            <div class="text">
+                                Here are your recent car bookings.
+                            </div>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Car</th>
+                                    <th>Brand</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for booking in recent_cars %}
+                                    <tr>
+                                        <td>
+                                            <div class="shop-cart-product">
+                                                <div class="shop-product-cart-img" style="width: 120px; height: 105px; overflow: hidden;">
+                                                    {% if booking.car.images.first %}
+                                                        <img src="{{ booking.car.images.first.image.url }}" alt="" style="height: 100%; width: 100%; object-fit: cover; display: block;">
+                                                    {% else %}
+                                                        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQVQfxEyRp184pVTen_MQe-LEqhLZxhWAWj9A&s" alt="" style="height: 100%; width: 100%; object-fit: cover; display: block;">
+                                                    {% endif %}
+                                                </div>
+                                                <div class="shop-product-cart-info">
+                                                    <h3>
+                                                        <a href="#" title="{{ booking.car.name }}">
+                                                            {{ booking.car.name }}
+                                                        </a>
+                                                    </h3>
+                                                    <p>
+                                                        {{ booking.car.car_brand.name }}
+                                                    </p>
+                                                    <div class="price">
+                                                        <span>
+                                                            ${{ booking.total_price }}
+                                                        </span>
+                                                        <small>
+                                                            Per Day
+                                                        </small>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span>
+                                                {{ booking.car.car_brand.name }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span>
+                                                {{ booking.status|capfirst }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="6" class="text-center">No room bookings found.</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 {% endblock %}
