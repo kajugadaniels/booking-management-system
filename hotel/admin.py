@@ -58,7 +58,7 @@ class HotelRoomAdmin(admin.ModelAdmin):
     list_display = ('name', 'hotel', 'room_type', 'occupancy', 'price_per_night', 'is_available')
     list_filter = ('is_available', 'hotel', 'room_type', 'occupancy')
     search_fields = ('name', 'hotel__name', 'room_type')
-    list_per_page = 10
+    # list_per_page = 10
     inlines = [RoomImageInline, RoomAmenityInline, RoomReviewInline]
 
 @admin.register(Amenity)
