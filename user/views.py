@@ -25,6 +25,10 @@ def dashboard(request):
     total_favorites = 0
     total_saved_searches = 0
     total_messages = 0
+    
+    rooms = RoomBooking.objects.filter(user=user)[:3]
+    cars = CarBooking.objects.filter(user=user)[:3]
+    planes = PlaneBooking.objects.filter(user=user)[:3]
 
     context = {
         'settings': site_settings,
@@ -34,6 +38,9 @@ def dashboard(request):
         'total_favorites': total_favorites,
         'total_saved_searches': total_saved_searches,
         'total_messages': total_messages,
+        'recent_rooms': rooms,
+        'recent_cars': cars,
+        'recent_planes': planes,
     }
 
     return render(request, 'pages/user/dashboard.html', context)
