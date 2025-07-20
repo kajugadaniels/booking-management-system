@@ -316,3 +316,14 @@ Traceback (most recent call last):
     raise SMTPAuthenticationError(code, resp)
 smtplib.SMTPAuthenticationError: (535, b'5.7.8 Username and Password not accepted. For more information, go to\n5.7.8  https://support.google.com/mail/?p=BadCredentials 5b1f17b1804b1-45627962384sm100054105e9.2 - gsmtp')
 "POST /hotels/hotel/40/room/664/ HTTP/1.1" 500 117565
+Internal Server Error: /cars/car/23/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\car\views.py", line 212, in carDetails
+    'booking_form': booking_form,
+                    ^^^^^^^^^^^^
+UnboundLocalError: cannot access local variable 'booking_form' where it is not associated with a value
+"GET /cars/car/23/ HTTP/1.1" 500 75546
