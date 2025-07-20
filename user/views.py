@@ -26,9 +26,9 @@ def dashboard(request):
     total_saved_searches = 0
     total_messages = 0
     
-    rooms = RoomBooking.objects.filter(user=user)[:3]
-    cars = CarBooking.objects.filter(user=user)[:3]
-    planes = PlaneBooking.objects.filter(user=user)[:3]
+    rooms = RoomBooking.objects.filter(user=user).order_by('-created_at')[:3]
+    cars = CarBooking.objects.filter(user=user).order_by('-created_at')[:3]
+    planes = PlaneBooking.objects.filter(user=user).order_by('-created_at')[:3]
 
     context = {
         'settings': site_settings,
