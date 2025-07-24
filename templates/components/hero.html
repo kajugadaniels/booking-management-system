@@ -20,6 +20,9 @@
 									<div class="select"><span id="selected-province">Any Province</span><i class="fa fa-angle-down"></i></div>
 									<input type="hidden" name="province" id="province-input">
 									<ul class="dropdown" style="display: none;">
+										<li>
+										  <input type="text" class="dropdown-search" placeholder="Search provinces...">
+										</li>
 										<li onclick="setFilter('province', 'Kigali City')">Kigali City</li>
 										<li onclick="setFilter('province', 'Northern')">Northern</li>
 										<li onclick="setFilter('province', 'Western')">Western</li>
@@ -34,6 +37,9 @@
 									<div class="select"><span id="selected-stars">Any Stars</span><i class="fa fa-angle-down"></i></div>
 									<input type="hidden" name="stars" id="stars-input">
 									<ul class="dropdown" style="display: none;">
+										<li>
+										  <input type="text" class="dropdown-search" placeholder="Search stars...">
+										</li>
 										<li onclick="setFilter('stars', '3')">3</li>
 										<li onclick="setFilter('stars', '4')">4</li>
 										<li onclick="setFilter('stars', '5')">5</li>
@@ -46,6 +52,9 @@
 									<div class="select"><span id="selected-review">Sort by Reviews</span><i class="fa fa-angle-down"></i></div>
 									<input type="hidden" name="review_sort" id="review-sort-input">
 									<ul class="dropdown" style="display: none;">
+										<li>
+										  <input type="text" class="dropdown-search" placeholder="Search reviews...">
+										</li>
 										<li onclick="setFilter('review_sort', 'high')">Highest Reviews</li>
 										<li onclick="setFilter('review_sort', 'low')">Lowest Reviews</li>
 									</ul>
@@ -68,6 +77,9 @@
 									<div class="select"><span>Select Brand</span><i class="fa fa-angle-down"></i></div>
 									<input type="hidden" name="car_brand">
 									<ul class="dropdown" style="display: none;">
+										<li>
+										  <input type="text" class="dropdown-search" placeholder="Search brands...">
+										</li>
 										<li data-value="">Any</li>
 										{% for brand in car_brands %}
 											<li data-value="{{ brand.id }}">{{ brand.name }}</li>
@@ -80,6 +92,9 @@
 									<div class="select"><span>Any Condition</span><i class="fa fa-angle-down"></i></div>
 									<input type="hidden" name="condition">
 									<ul class="dropdown" style="display: none;">
+										<li>
+										  <input type="text" class="dropdown-search" placeholder="Search conditions...">
+										</li>
 										<li data-value="">Any</li>
 										<li data-value="new">New</li>
 										<li data-value="used">Used</li>
@@ -91,6 +106,9 @@
 									<div class="select"><span>Any Fuel</span><i class="fa fa-angle-down"></i></div>
 									<input type="hidden" name="fuel_type">
 									<ul class="dropdown" style="display: none;">
+										<li>
+										  <input type="text" class="dropdown-search" placeholder="Search fuel types...">
+										</li>
 										<li data-value="">Any</li>
 										<li data-value="diesel">Diesel</li>
 										<li data-value="petrol">Petrol</li>
@@ -112,93 +130,89 @@
 
 <script>
 	document.addEventListener('DOMContentLoaded', function () {
-        // Handle hotel tab dropdowns (tab-1)
-        const hotelDropdowns = document.querySelectorAll('#tab-1 .drop-menu');
-        hotelDropdowns.forEach(dropdown => {
-            const select = dropdown.querySelector('.select');
-            const options = dropdown.querySelector('.dropdown');
+		// Utility: filter list items based on input
+		function wireSearch(dropdown) {
+			const searchInput = dropdown.querySelector('.dropdown-search');
+			const items = Array.from(dropdown.querySelectorAll('li')).filter(li => !li.querySelector('input'));
+			searchInput.addEventListener('input', () => {
+				const term = searchInput.value.trim().toLowerCase();
+				items.forEach(li => {
+					const text = li.textContent.trim().toLowerCase();
+					li.style.display = text.includes(term) ? '' : 'none';
+				});
+			});
+		}
 
-            select.addEventListener('click', e => {
-                e.stopPropagation();
-                // Close all other dropdowns first
-                document.querySelectorAll('.drop-menu .dropdown').forEach(el => {
-                    if (el !== options) el.style.display = 'none';
-                });
-                // Toggle current dropdown
-                options.style.display = options.style.display === 'block' ? 'none' : 'block';
-            });
+		// Initialize all dropdowns (hotel & car)
+		document.querySelectorAll('.drop-menu').forEach(dropdownWrapper => {
+			const select = dropdownWrapper.querySelector('.select');
+			const dropdown = dropdownWrapper.querySelector('.dropdown');
+			const hiddenInput = dropdownWrapper.querySelector('input[type="hidden"]');
+			const span = select.querySelector('span');
 
-            // Close dropdown when an option is selected
-            options.querySelectorAll('li').forEach(li => {
-                li.addEventListener('click', () => {
-                    options.style.display = 'none';
-                });
-            });
-        });
+			// Insert search wiring
+			wireSearch(dropdown);
 
-        // Handle car tab dropdowns (tab-2) - your existing code
-        const carDropdowns = document.querySelectorAll('#tab-2 .drop-menu');
-        carDropdowns.forEach(dropdown => {
-            const select = dropdown.querySelector('.select');
-            const options = dropdown.querySelector('.dropdown');
-            const span = select.querySelector('span');
-            const hiddenInput = dropdown.querySelector('input[type="hidden"]');
+			// Toggle display on click
+			select.addEventListener('click', e => {
+				e.stopPropagation();
+				document.querySelectorAll('.drop-menu .dropdown').forEach(d => {
+					if (d !== dropdown) d.style.display = 'none';
+				});
+				dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
+				if (dropdown.style.display === 'block') {
+					dropdown.querySelector('.dropdown-search').focus();
+				}
+			});
 
-            select.addEventListener('click', e => {
-                e.stopPropagation();
-                document.querySelectorAll('.drop-menu .dropdown').forEach(el => el.style.display = 'none');
-                options.style.display = options.style.display === 'block' ? 'none' : 'block';
-            });
+			// Handle option click
+			dropdown.querySelectorAll('li').forEach(li => {
+				// skip the search input container
+				if (li.querySelector('input')) return;
+				li.addEventListener('click', () => {
+					const value = li.getAttribute('data-value') || li.textContent.trim();
+					const text = li.textContent.trim();
+					hiddenInput.value = value;
+					span.textContent = text;
+					dropdown.style.display = 'none';
+				});
+			});
+		});
 
-            options.querySelectorAll('li').forEach(li => {
-                li.addEventListener('click', () => {
-                    const value = li.getAttribute('data-value') || li.textContent.trim();
-                    const text = li.textContent.trim();
-                    hiddenInput.value = value;
-                    span.textContent = text;
-                    options.style.display = 'none';
-                });
-            });
-        });
+		// Hotel form submission
+		document.getElementById('hotel-filter-form').addEventListener('submit', redirectToHotelFilters);
 
-        // Handle car form submission - your existing code
-        document.getElementById('car-filter-form').addEventListener('submit', function (e) {
-            e.preventDefault();
-            const params = new URLSearchParams();
-            this.querySelectorAll('input[type="hidden"]').forEach(input => {
-                if (input.value) params.set(input.name, input.value);
-            });
-            const queryString = params.toString();
-            const url = `{% url 'car:getCars' %}` + (queryString ? `?${queryString}` : '');
-            window.location.href = url;
-        });
+		// Car form submission
+		document.getElementById('car-filter-form').addEventListener('submit', function (e) {
+			e.preventDefault();
+			const params = new URLSearchParams();
+			this.querySelectorAll('input[type="hidden"]').forEach(input => {
+				if (input.value) params.set(input.name, input.value);
+			});
+			const url = `{% url 'car:getCars' %}` + (params.toString() ? `?${params.toString()}` : '');
+			window.location.href = url;
+		});
 
-        // Close dropdowns when clicking outside
-        document.addEventListener('click', () => {
-            document.querySelectorAll('.drop-menu .dropdown').forEach(el => el.style.display = 'none');
-        });
-    });
+		// Close on outside click
+		document.addEventListener('click', () => {
+			document.querySelectorAll('.drop-menu .dropdown').forEach(d => d.style.display = 'none');
+		});
+	});
 
-    // Your existing setFilter function
-    function setFilter(field, value) {
-        document.getElementById(`${field}-input`).value = value;
-        document.getElementById(`selected-${field}`).innerText = value;
-    }
+	// Existing helper functions
+	function setFilter(field, value) {
+		document.getElementById(`${field}-input`).value = value;
+		document.getElementById(`selected-${field}`).innerText = value;
+	}
 
-    // Your existing redirectToHotelFilters function
-    function redirectToHotelFilters(event) {
-        event.preventDefault();
-        const baseUrl = "{% url 'hotel:getHotels' %}";
-        const params = new URLSearchParams();
-
-        const province = document.getElementById('province-input').value;
-        const stars = document.getElementById('stars-input').value;
-        const reviewSort = document.getElementById('review-sort-input').value;
-
-        if (province) params.append('province', province);
-        if (stars) params.append('stars', stars);
-        if (reviewSort) params.append('review_sort', reviewSort);
-
-        window.location.href = `${baseUrl}?${params.toString()}`;
-    }
+	function redirectToHotelFilters(event) {
+		event.preventDefault();
+		const baseUrl = "{% url 'hotel:getHotels' %}";
+		const params = new URLSearchParams();
+		['province','stars','review-sort'].forEach(id => {
+			const val = document.getElementById(`${id.replace('-', '_')}-input`).value;
+			if (val) params.append(id === 'review-sort' ? 'review_sort' : id, val);
+		});
+		window.location.href = `${baseUrl}?${params.toString()}`;
+	}
 </script>
