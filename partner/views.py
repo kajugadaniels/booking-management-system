@@ -1,3 +1,4 @@
 from django.shortcuts import render
 
-# Create your views here.
+def getRegister(request):
+    return render(request, 'partners/auth/register.html')
