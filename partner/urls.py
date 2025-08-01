@@ -7,6 +7,6 @@ app_name = 'partners'
 
 urlpatterns = [
     path('auth/register/', getRegister, name="getRegister"),
-    path('login/', getLogin, name="getLogin"),
-    # path('logout/', logoutUser, name="getLogout"),
+    path('auth/login/', getLogin, name="getLogin"),
+    path('auth/logout/', logoutUser, name="getLogout"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
