@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'plane',
     'account',
     'payment',
+    'partner',
 ]
 
 MIDDLEWARE = [
