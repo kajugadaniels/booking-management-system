@@ -1,4 +1,5 @@
 venv/
 staticfile/
 .env
-db.sqlite3
+db.sqlite3db.sqlite3
+errors.log
