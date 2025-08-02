@@ -24,11 +24,12 @@ def getRegister(request):
     else:
         form = PartnerRegistrationForm()
 
-    return render(request, 'partners/auth/register.html', {
+    context = {
         'form': form,
         'settings': site_settings
-    })
+    }
 
+    return render(request, 'partners/auth/register.html', context)
 
 def getLogin(request):
     """
@@ -54,11 +55,12 @@ def getLogin(request):
     else:
         form = PartnerLoginForm()
 
-    return render(request, 'partners/auth/login.html', {
+    context = {
         'form': form,
         'settings': site_settings
-    })
+    }
 
+    return render(request, 'partners/auth/login.html', context)
 
 @login_required(login_url='partners:getLogin')
 def logoutUser(request):
