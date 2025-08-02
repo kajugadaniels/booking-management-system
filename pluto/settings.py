@@ -226,3 +226,6 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
     'partner.backends.PartnerBackend',
 ]
+
+# TTL for partner JWT (in seconds)
+PARTNER_JWT_EXPIRATION = 60 * 60 * 24  # 1 day
