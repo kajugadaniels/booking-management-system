@@ -3,14 +3,21 @@ from partner.forms import *
 from django.contrib import messages
 from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout
+from partner.models import Partner as PartnerUser
 from django.core.exceptions import PermissionDenied
 from django.contrib.auth.decorators import login_required
+
 
 def getRegister(request):
     """
     Handle GET & POST for partner signup.
-    On success: toastr success + redirect to login.
     """
+    if request.user.is_authenticated:
+        # Prevent logged-in users from registering again
+        if isinstance(request.user, PartnerUser):
+            return redirect('partner:dashboard')
+        else:
+            logout(request)
     site_settings = Setting.objects.first()
     if request.method == 'POST':
         form = PartnerRegistrationForm(request.POST, request.FILES)
@@ -25,23 +32,33 @@ def getRegister(request):
     else:
         form = PartnerRegistrationForm()
 
-    context = {
+    return render(request, 'partners/pages/auth/register.html', {
         'form': form,
         'settings': site_settings
-    }
+    })
 
-    return render(request, 'partners/pages/auth/register.html', context)
 
 def getLogin(request):
     """
     Handle GET & POST for partner login.
-    On success: toastr welcome + redirect to role-based dashboard.
     """
+    if request.user.is_authenticated:
+        if isinstance(request.user, PartnerUser):
+            # Already logged in as Partner
+            if request.user.role == 'hotel':
+                return redirect('hotelPartner:dashboard')
+            else:
+                return redirect('carPartner:dashboard')
+        else:
+            logout(request)
     site_settings = Setting.objects.first()
     if request.method == 'POST':
         form = PartnerLoginForm(request.POST)
         if form.is_valid():
             partner = form.cleaned_data['partner']
+            if not isinstance(partner, PartnerUser):
+                messages.error(request, "Login failed.")
+                return redirect('partners:getLogin')
             login(request, partner, backend='partner.backends.PartnerBackend')
             messages.success(request, f"Welcome back, {partner.name}!")
             # Redirect based on partner role
@@ -49,31 +66,28 @@ def getLogin(request):
                 return redirect('hotelPartner:dashboard')
             elif partner.role == 'car_owner':
                 return redirect('carPartner:dashboard')
-            # Fallback if somehow no role matched
             return redirect('base:home')
         else:
             messages.error(request, "Login failed. Please check your credentials.")
     else:
         form = PartnerLoginForm()
 
-    context = {
+    return render(request, 'partners/pages/auth/login.html', {
         'form': form,
         'settings': site_settings
-    }
+    })
 
-    return render(request, 'partners/pages/auth/login.html', context)
 
 @login_required(login_url='partners:getLogin')
 def logoutUser(request):
-    """
-    Log the partner out and toastr-notify.
-    """
+    # Ensure only PartnerUser can log out here
+    if not isinstance(request.user, PartnerUser):
+        logout(request)
+        return redirect('partners:getLogin')
     logout(request)
     messages.success(request, "You have been logged out successfully.")
     return redirect('partners:getLogin')
 
+
 def permission_denied_view(request, exception=None):
-    """
-    Rendered whenever PermissionDenied is raised.
-    """
     return render(request, 'partners/pages/403.html', status=403)
