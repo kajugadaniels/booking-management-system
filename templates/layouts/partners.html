@@ -31,20 +31,14 @@
 </head>
 <body>
 
-    <div class="loader-wrapper">
-        <div class="theme-loader">
-            <div class="loader-p"></div>
-        </div>
-    </div>
-
     <div class="tap-top"><i data-feather="chevrons-up"></i></div>
 
     <div class="page-wrapper compact-wrapper" id="pageWrapper">
 
-        {% include 'partners/includes/header.html' %}
+        {% include 'partners/components/header.html' %}
 
         <div class="page-body-wrapper horizontal-menu">
-            {% include 'partners/includes/sidebar.html' %}
+            {% include 'partners/components/sidebar.html' %}
 
             <div class="page-body">
                 {% block content %}{% endblock %}
@@ -52,27 +46,26 @@
         </div>
     </div>
 
-    <script src="{% static  'partners/js/jquery.min.js' %}"></script>
-    <script src="{% static  'partners/js/bootstrap/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static  'partners/js/icons/feather-icon/feather.min.js' %}"></script>
-    <script src="{% static  'partners/js/icons/feather-icon/feather-icon.js' %}"></script>
-    <script src="{% static  'partners/js/scrollbar/simplebar.js' %}"></script>
-    <script src="{% static  'partners/js/scrollbar/custom.js' %}"></script>
-    <script src="{% static  'partners/js/config.js' %}"></script>
-    <script src="{% static  'partners/js/sidebar-menu.js' %}"></script>
-    <script src="{% static  'partners/js/sidebar-pin.js' %}"></script>
-    <script src="{% static  'partners/js/slick/slick.min.js' %}"></script>
-    <script src="{% static  'partners/js/slick/slick.js' %}"></script>
-    <script src="{% static  'partners/js/header-slick.js' %}"></script>
-    <script src="{% static  'partners/js/prism/prism.min.js' %}"></script>
-    <script src="{% static  'partners/js/clipboard/clipboard.min.js' %}"></script>
-    <script src="{% static  'partners/js/custom-card/custom-card.js' %}"></script>
-    <script src="{% static  'partners/js/typeahead/handlebars.js' %}"></script>
-    <script src="{% static  'partners/js/typeahead/typeahead.bundle.js' %}"></script>
-    <script src="{% static  'partners/js/typeahead/typeahead.custom.js' %}"></script>
-    <script src="{% static  'partners/js/typeahead-search/handlebars.js' %}"></script>
-    <script src="{% static  'partners/js/typeahead-search/typeahead-custom.js' %}"></script>
-    <script src="{% static  'partners/js/script.js' %}"></script>
-    <script src="{% static  'partners/js/theme-customizer/customizer.js' %}"></script>
+    <script src="{% static 'partners/js/jquery.min.js' %}"></script>
+    <script src="{% static 'partners/js/bootstrap/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'partners/js/icons/feather-icon/feather.min.js' %}"></script>
+    <script src="{% static 'partners/js/icons/feather-icon/feather-icon.js' %}"></script>
+    <script src="{% static 'partners/js/scrollbar/simplebar.js' %}"></script>
+    <script src="{% static 'partners/js/scrollbar/custom.js' %}"></script>
+    <script src="{% static 'partners/js/config.js' %}"></script>
+    <script src="{% static 'partners/js/sidebar-menu.js' %}"></script>
+    <script src="{% static 'partners/js/sidebar-pin.js' %}"></script>
+    <script src="{% static 'partners/js/slick/slick.min.js' %}"></script>
+    <script src="{% static 'partners/js/slick/slick.js' %}"></script>
+    <script src="{% static 'partners/js/header-slick.js' %}"></script>
+    <script src="{% static 'partners/js/prism/prism.min.js' %}"></script>
+    <script src="{% static 'partners/js/clipboard/clipboard.min.js' %}"></script>
+    <script src="{% static 'partners/js/custom-card/custom-card.js' %}"></script>
+    <script src="{% static 'partners/js/typeahead/typeahead.bundle.js' %}"></script>
+    <script src="{% static 'partners/js/typeahead/typeahead.custom.js' %}"></script>
+    <script src="{% static 'partners/js/typeahead-search/handlebars.js' %}"></script>
+    <script src="{% static 'partners/js/typeahead-search/typeahead-custom.js' %}"></script>
+    <script src="{% static 'partners/js/script.js' %}"></script>
+    <script src="{% static 'partners/js/theme-customizer/customizer.js' %}"></script>
 </body>
 </html>
