@@ -1,16 +1,21 @@
 /*! -----------------------------------------------------------------------------------
-    Template Name: Dunzo Admin
-    Template URI: https://admin.pixelstrap.net/dunzo/template/
+
+    Template Name: Mofi Admin
+    Template URI: http://admin.pixelstrap.com/mofi/theme
     Description: This is Admin theme
     Author: Pixelstrap
     Author URI: https://themeforest.net/user/pixelstrap
+
 -----------------------------------------------------------------------------------
+
         01. password show hide
         02. Background Image js
         03. sidebar filter
         04. Language js
         05. Translate js
+
  --------------------------------------------------------------------------------- */
+
 (function ($) {
   "use strict";
   $(document).on("click", function (e) {
@@ -23,10 +28,12 @@
       $(".menu-to-be-close").css("display", "none");
     }
   });
+
   $(".prooduct-details-box .close").on("click", function (e) {
     var tets = $(this).parent().parent().parent().parent().addClass("d-none");
     console.log(tets);
   });
+
   if ($(".page-wrapper").hasClass("horizontal-wrapper")) {
     $(".sidebar-list").hover(
       function () {
@@ -42,11 +49,13 @@
       }
     });
   }
+
   /*----------------------------------------
      password show hide
      ----------------------------------------*/
   $(".show-hide").show();
   $(".show-hide span").addClass("show");
+
   $(".show-hide span").click(function () {
     if ($(this).hasClass("show")) {
       $('input[name="login[password]"]').attr("type", "text");
@@ -63,6 +72,7 @@
       .find('input[name="login[password]"]')
       .attr("type", "password");
   });
+
   /*=====================
       02. Background Image js
       ==========================*/
@@ -80,6 +90,7 @@
     });
     el.hide();
   });
+
   $(".mega-menu-container").css("display", "none");
   $(".header-search").click(function () {
     $(".search-full").addClass("open");
@@ -118,6 +129,7 @@
       $("body").removeClass("offcanvas");
     }
   });
+
   $("body").keydown(function (e) {
     if (e.keyCode == 27) {
       $(".search-full input").val("");
@@ -130,40 +142,38 @@
   });
   $(".mode").on("click", function () {
     const bodyModeDark = $("body").hasClass("dark-only");
+
     if (!bodyModeDark) {
       $(".mode").addClass("active");
-      localStorage.setItem("mode-dunzo", "dark-only");
+      localStorage.setItem("mode", "dark-only");
       $("body").addClass("dark-only");
       $("body").removeClass("light");
     }
     if (bodyModeDark) {
       $(".mode").removeClass("active");
-      localStorage.setItem("mode-dunzo", "light");
+      localStorage.setItem("mode", "light");
       $("body").removeClass("dark-only");
       $("body").addClass("light");
     }
   });
   $("body").addClass(
-    localStorage.getItem("mode-dunzo")
-      ? localStorage.getItem("mode-dunzo")
-      : "light"
+    localStorage.getItem("mode") ? localStorage.getItem("mode") : "light"
   );
   $(".mode").addClass(
-    localStorage.getItem("mode-dunzo") === "dark-only" ? "active" : " "
+    localStorage.getItem("mode") === "dark-only" ? "active" : " "
   );
+
   // sidebar filter
   $(".md-sidebar .md-sidebar-toggle ").on("click", function (e) {
     $(".md-sidebar .md-sidebar-aside ").toggleClass("open");
   });
-  $('.loader-wrapper').fadeOut('slow', function() {
+
+
+  $(".loader-wrapper").fadeOut("slow", function () {
     $(this).remove();
   });
-  $("#flip-btn").click(function(){
-    $(".flip-card-inner").addClass("flipped")
-  });
-  $("#flip-back").click(function(){
-      $(".flip-card-inner").removeClass("flipped")
-  })
+
+
   $(window).on("scroll", function () {
     if ($(this).scrollTop() > 600) {
       $(".tap-top").fadeIn();
@@ -171,6 +181,7 @@
       $(".tap-top").fadeOut();
     }
   });
+
   $(".tap-top").click(function () {
     $("html, body").animate(
       {
@@ -202,12 +213,16 @@
       }
     );
   })(jQuery, window, document);
+
   // active link
+
   $(".chat-menu-icons .toogle-bar").click(function () {
     $(".chat-menu").toggleClass("show");
   });
+
   // Language
   var tnum = "en";
+
   $(document).ready(function () {
     if (localStorage.getItem("primary") != null) {
       var primary_val = localStorage.getItem("primary");
@@ -215,29 +230,36 @@
       var secondary_val = localStorage.getItem("secondary");
       $("#ColorPicker2").val(secondary_val);
     }
+
     $(document).click(function (e) {
       $(".translate_wrapper, .more_lang").removeClass("active");
     });
     $(".translate_wrapper .current_lang").click(function (e) {
       e.stopPropagation();
       $(this).parent().toggleClass("active");
+
       setTimeout(function () {
         $(".more_lang").toggleClass("active");
       }, 5);
     });
+
     /*TRANSLATE*/
     translate(tnum);
+
     $(".more_lang .lang").click(function () {
       $(this).addClass("selected").siblings().removeClass("selected");
       $(".more_lang").removeClass("active");
+
       var i = $(this).find("i").attr("class");
       var lang = $(this).attr("data-value");
       var tnum = lang;
       translate(tnum);
+
       $(".current_lang .lang-txt").text(lang);
       $(".current_lang i").attr("class", i);
     });
   });
+
   function translate(tnum) {
     $(".lan-1").text(trans[0][tnum]);
     $(".lan-2").text(trans[1][tnum]);
@@ -249,6 +271,7 @@
     $(".lan-8").text(trans[7][tnum]);
     $(".lan-9").text(trans[8][tnum]);
   }
+
   var trans = [
     {
       en: "General",
@@ -287,13 +310,13 @@
       ae: "ÙˆØ¥ÙØªØ±Ø§Ø¶ÙŠ",
     },
     {
-      en: "Ecommerce",
-      pt: "ComÃ©rcio eletrÃ´nico",
-      es: "Komerco",
-      fr: "Commerce Ã©lectronique",
-      de: "E-commerce",
-      cn: "é›»å­å•†å‹™",
-      ae: "ÙˆØ§Ù„ØªØ¬Ø§Ø±Ø© Ø§Ù„Ø¥Ù„ÙƒØªØ±ÙˆÙ†ÙŠØ©",
+      en: "Project",
+      pt: "Projeto",
+      es: "Projekto",
+      fr: "Projet",
+      de: "Progetto",
+      cn: "Prughjettu",
+      ae: "Prughjettu",
     },
     {
       en: "Widgets",
@@ -332,14 +355,46 @@
       ae: "Ø¬Ø§Ù‡Ø² Ù„Ø§Ø³ØªØ®Ø¯Ø§Ù… Ø§Ù„ØªØ·Ø¨ÙŠÙ‚Ø§Øª",
     },
   ];
+
   $(".mobile-title svg").click(function () {
     $(".header-mega").toggleClass("d-block");
   });
+
   $(".onhover-dropdown").on("click", function () {
     $(this).children(".onhover-show-div").toggleClass("active");
   });
-  $(".serchbox").on("click", function (e) {
-    $(".search-form").toggleClass("open");
-    e.preventDefault();
+
+  $("#flip-btn").click(function () {
+    $(".flip-card-inner").addClass("flipped");
+  });
+
+  $("#flip-back").click(function () {
+    $(".flip-card-inner").removeClass("flipped");
+  });
+
+  // button click
+  $(document).ready(function () {
+    $('#colorChangeButton').click(function () {
+      $(this).toggleClass('initial-color clicked-color');
+    });
+    $('#colorChangeButton1').click(function () {
+      $(this).toggleClass('initial-color clicked-color');
+    });
+    $('#colorChangeButton2').click(function () {
+      $(this).toggleClass('initial-color clicked-color');
+    });
+    $('#colorChangeButton3').click(function () {
+      $(this).toggleClass('initial-color clicked-color');
+    });
+    $('#colorChangeButton4').click(function () {
+      $(this).toggleClass('initial-color clicked-color');
+    });
   });
 })(jQuery);
+
+// layout-dark
+let darkClass = document.body.classList.contains('dark-only')
+if(darkClass){
+  document.body.classList.remove('light')
+  document.body.classList.add('dark-only')
+}
