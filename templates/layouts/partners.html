@@ -40,7 +40,16 @@
     <div class="tap-top"><i data-feather="chevrons-up"></i></div>
 
     <div class="page-wrapper compact-wrapper" id="pageWrapper">
-        {% block content %}{% endblock %}
+
+        {% include 'partners/includes/header.html' %}
+
+        <div class="page-body-wrapper horizontal-menu">
+            {% include 'partners/includes/sidebar.html' %}
+
+            <div class="page-body">
+                {% block content %}{% endblock %}
+            </div>
+        </div>
     </div>
 
     <script src="{% static  'partners/js/jquery.min.js' %}"></script>
