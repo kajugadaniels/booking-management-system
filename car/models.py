@@ -119,6 +119,8 @@ class Car(models.Model):
         on_delete=models.CASCADE,
         related_name='cars',
         limit_choices_to={'role': 'car_owner'},
+        blank=True,
+        null=True,
         help_text='Assign a Partner whose role is Car Owner'
     )
 
