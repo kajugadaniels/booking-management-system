@@ -43,3 +43,21 @@ class PartnerRegistrationForm(forms.ModelForm):
         if pwd and cpwd and pwd != cpwd:
             self.add_error('confirm_password', "Passwords do not match.")
         return cleaned
+
+class PartnerLoginForm(forms.Form):
+    """Log in an existing Partner."""
+    email = forms.EmailField(widget=forms.EmailInput(attrs={'placeholder': 'Email Address'}))
+    password = forms.CharField(widget=forms.PasswordInput(attrs={'placeholder': 'Password'}))
+
+    def clean(self):
+        cleaned = super().clean()
+        email = cleaned.get('email')
+        pwd = cleaned.get('password')
+        if email and pwd:
+            user = authenticate(email=email, password=pwd)
+            if user is None:
+                raise ValidationError("Invalid email or password.")
+            if not user.is_active:
+                raise ValidationError("This account is inactive.")
+            cleaned['partner'] = user
+        return cleaned
