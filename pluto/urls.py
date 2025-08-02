@@ -12,6 +12,9 @@ urlpatterns = [
     path('hotels/', include('hotel.urls')),
     path('planes/', include('plane.urls')),
     path('payment/', include('payment.urls')),
+    path('partner/auth/', include('partner.urls')),
+    path('partner/car/', include('carPartner.urls')),
+    path('partner/hotel/', include('hotelPartner.urls')),
 ]
 
 # Serve static and media files manually if DEBUG is False
@@ -32,3 +35,4 @@ else:
     ]
 
 handler404 = 'base.views.custom_404_view'
+handler403 = 'partner.views.permission_denied_view'

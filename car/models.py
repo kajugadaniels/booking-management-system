@@ -1,4 +1,5 @@
 import os
+from partner.models import *
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -7,6 +8,7 @@ from django.utils.text import slugify
 from imagekit.processors import ResizeToFill
 from imagekit.models import ProcessedImageField
 from django.db.models.signals import post_delete
+from django.core.exceptions import ValidationError
 from django.db.models.signals import post_delete, pre_save
 from django.core.validators import MinValueValidator, MaxValueValidator
 
@@ -112,6 +114,16 @@ class Car(models.Model):
         ('hybrid', 'Hybrid'),
     ]
 
+    partner = models.ForeignKey(
+        Partner,
+        on_delete=models.CASCADE,
+        related_name='cars',
+        limit_choices_to={'role': 'car_owner'},
+        blank=True,
+        null=True,
+        help_text='Assign a Partner whose role is Car Owner'
+    )
+
     name = models.CharField(max_length=255)
     car_brand = models.ForeignKey(CarBrand, on_delete=models.SET_NULL, null=True, blank=True)
     car_type = models.ForeignKey(CarType, on_delete=models.SET_NULL, null=True)
@@ -128,6 +140,21 @@ class Car(models.Model):
     description = models.TextField(blank=True)
     is_available = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        """
+        Ensure the linked partner truly has role='car_owner'.
+        """
+        super().clean()
+        if self.partner.role != 'car_owner':
+            raise ValidationError({
+                'partner': 'Selected partner must have the Car Owner role.'
+            })
+
+    def save(self, *args, **kwargs):
+        # Enforce role check via full_clean()
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
