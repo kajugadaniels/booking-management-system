@@ -221,3 +221,8 @@ LOGGING = {
 #         'LOCATION': 'pluto-cache',
 #     }
 # }
+
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+    'partner.backends.PartnerBackend',
+]
