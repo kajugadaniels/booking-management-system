@@ -56,7 +56,9 @@ class PartnerLoginForm(forms.Form):
         pwd = cleaned.get('password')
         if email and pwd:
             user = authenticate(email=email, password=pwd)
-            if user is None:
+            # Only allow the Partner model here
+            from partner.models import Partner as PartnerUser
+            if user is None or not isinstance(user, PartnerUser):
                 raise ValidationError("Invalid email or password.")
             if not user.is_active:
                 raise ValidationError("This account is inactive.")
