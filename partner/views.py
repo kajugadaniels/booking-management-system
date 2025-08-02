@@ -1,24 +1,19 @@
 from base.models import *
 from partner.forms import *
+from partner.models import *
+from django.conf import settings
 from django.contrib import messages
+from partner.utils import make_partner_token
 from django.shortcuts import render, redirect
-from django.contrib.auth import login, logout
-from partner.models import Partner as PartnerUser
-from django.core.exceptions import PermissionDenied
-from django.contrib.auth.decorators import login_required
-
+from partner.decorators import partner_required
 
 def getRegister(request):
     """
     Handle GET & POST for partner signup.
+    On successful POST, create a Partner and redirect to login with a success toast.
     """
-    if request.user.is_authenticated:
-        # Prevent logged-in users from registering again
-        if isinstance(request.user, PartnerUser):
-            return redirect('partner:dashboard')
-        else:
-            logout(request)
     site_settings = Setting.objects.first()
+
     if request.method == 'POST':
         form = PartnerRegistrationForm(request.POST, request.FILES)
         if form.is_valid():
@@ -34,39 +29,34 @@ def getRegister(request):
 
     return render(request, 'partners/pages/auth/register.html', {
         'form': form,
-        'settings': site_settings
+        'settings': site_settings,
     })
 
 
 def getLogin(request):
     """
     Handle GET & POST for partner login.
+    On POST, issue a JWT cookie and redirect to role-specific dashboard.
     """
-    if request.user.is_authenticated:
-        if isinstance(request.user, PartnerUser):
-            # Already logged in as Partner
-            if request.user.role == 'hotel':
-                return redirect('hotelPartner:dashboard')
-            else:
-                return redirect('carPartner:dashboard')
-        else:
-            logout(request)
     site_settings = Setting.objects.first()
+
     if request.method == 'POST':
         form = PartnerLoginForm(request.POST)
         if form.is_valid():
             partner = form.cleaned_data['partner']
-            if not isinstance(partner, PartnerUser):
-                messages.error(request, "Login failed.")
-                return redirect('partners:getLogin')
-            login(request, partner, backend='partner.backends.PartnerBackend')
+            # Create JWT token and set it in an HttpOnly cookie
+            token = make_partner_token(partner)
+            redirect_to = 'hotelPartner:dashboard' if partner.role == 'hotel' else 'carPartner:dashboard'
+            response = redirect(redirect_to)
+            response.set_cookie(
+                'partner_token',
+                token,
+                httponly=True,
+                samesite='Lax',
+                max_age=settings.PARTNER_JWT_EXPIRATION
+            )
             messages.success(request, f"Welcome back, {partner.name}!")
-            # Redirect based on partner role
-            if partner.role == 'hotel':
-                return redirect('hotelPartner:dashboard')
-            elif partner.role == 'car_owner':
-                return redirect('carPartner:dashboard')
-            return redirect('base:home')
+            return response
         else:
             messages.error(request, "Login failed. Please check your credentials.")
     else:
@@ -74,20 +64,23 @@ def getLogin(request):
 
     return render(request, 'partners/pages/auth/login.html', {
         'form': form,
-        'settings': site_settings
+        'settings': site_settings,
     })
 
 
-@login_required(login_url='partners:getLogin')
+@partner_required
 def logoutUser(request):
-    # Ensure only PartnerUser can log out here
-    if not isinstance(request.user, PartnerUser):
-        logout(request)
-        return redirect('partners:getLogin')
-    logout(request)
+    """
+    Clear the partner JWT cookie and redirect to login with a success toast.
+    """
+    response = redirect('partners:getLogin')
+    response.delete_cookie('partner_token')
     messages.success(request, "You have been logged out successfully.")
-    return redirect('partners:getLogin')
+    return response
 
 
 def permission_denied_view(request, exception=None):
+    """
+    Render a custom 403 page when permission is denied.
+    """
     return render(request, 'partners/pages/403.html', status=403)
