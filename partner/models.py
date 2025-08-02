@@ -35,6 +35,8 @@ class Partner(AbstractBaseUser, PermissionsMixin):
         max_length=20,
         choices=ROLE_CHOICES,
         verbose_name='Partner Role',
+        null=True,
+        blank=True,
         help_text='Select Hotel or Car Owner'
     )
     name = models.CharField(max_length=255)
