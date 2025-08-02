@@ -30,7 +30,27 @@ def getRegister(request):
     })
 
 def getLogin(request):
-    return render(request, 'partners/auth/login.html')
+    """
+    Handle GET & POST for partner login.
+    On success: toastr welcome + redirect to partner dashboard.
+    """
+    site_settings = Setting.objects.first()
+    if request.method == 'POST':
+        form = PartnerLoginForm(request.POST)
+        if form.is_valid():
+            partner = form.cleaned_data['partner']
+            login(request, partner, backend='partner.backends.PartnerBackend')
+            messages.success(request, f"Welcome back, {partner.name}!")
+            return redirect('partner:dashboard')  # adjust to your dashboard URL name
+        else:
+            messages.error(request, "Login failed. Please check your credentials.")
+    else:
+        form = PartnerLoginForm()
+
+    return render(request, 'partners/auth/login.html', {
+        'form': form,
+        'settings': site_settings
+    })
 
 @login_required
 def logoutUser(request):
