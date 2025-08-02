@@ -3,6 +3,7 @@ from partner.forms import *
 from django.contrib import messages
 from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout
+from django.core.exceptions import PermissionDenied
 from django.contrib.auth.decorators import login_required
 
 def getRegister(request):
@@ -70,3 +71,9 @@ def logoutUser(request):
     logout(request)
     messages.success(request, "You have been logged out successfully.")
     return redirect('partners:getLogin')
+
+def permission_denied_view(request, exception=None):
+    """
+    Rendered whenever PermissionDenied is raised.
+    """
+    return render(request, 'partners/403.html', status=403)
