@@ -1,8 +1,8 @@
 from base.models import *
 from partner.forms import *
 from django.contrib import messages
-from django.contrib.auth import login, logout
 from django.shortcuts import render, redirect
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 
 def getRegister(request):
@@ -29,10 +29,11 @@ def getRegister(request):
         'settings': site_settings
     })
 
+
 def getLogin(request):
     """
     Handle GET & POST for partner login.
-    On success: toastr welcome + redirect to partner dashboard.
+    On success: toastr welcome + redirect to role-based dashboard.
     """
     site_settings = Setting.objects.first()
     if request.method == 'POST':
@@ -41,7 +42,13 @@ def getLogin(request):
             partner = form.cleaned_data['partner']
             login(request, partner, backend='partner.backends.PartnerBackend')
             messages.success(request, f"Welcome back, {partner.name}!")
-            return redirect('partner:dashboard')  # adjust to your dashboard URL name
+            # Redirect based on partner role
+            if partner.role == 'hotel':
+                return redirect('hotelPartner:dashboard')
+            elif partner.role == 'car_owner':
+                return redirect('carPartner:dashboard')
+            # Fallback if somehow no role matched
+            return redirect('base:home')
         else:
             messages.error(request, "Login failed. Please check your credentials.")
     else:
@@ -51,6 +58,7 @@ def getLogin(request):
         'form': form,
         'settings': site_settings
     })
+
 
 @login_required(login_url='partners:getLogin')
 def logoutUser(request):
