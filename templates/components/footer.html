@@ -1,6 +1,6 @@
 {% load static %}
 
-<footer class="boxcar-footer footer-style-one v1 cus-st-1">
+<footer class="boxcar-footer footer-style-one cus-st-1">
     <div class="footer-top">
         <div class="boxcar-container">
             <div class="right-box">
@@ -31,7 +31,7 @@
                 <!-- Footer COlumn -->
                 <div class="footer-column-two col-lg-9 col-md-6 col-sm-12">
                     <div class="row">
-                        <div class="col-lg-3 col-md-6 col-sm-12">
+                        <div class="col-lg-4 col-md-6 col-sm-12">
                             <div class="footer-widget links-widget wow fadeInUp">
                                 <h4 class="widget-title">Useful Links</h4>
                                 <div class="widget-content">
@@ -46,48 +46,44 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-3 col-md-6 col-sm-12">
+                        <div class="col-lg-4 col-md-6 col-sm-12">
                             <div class="footer-widget links-widget wow fadeInUp" data-wow-delay="100ms">
-                                <h4 class="widget-title">Hotels</h4>
+                                <h4 class="widget-title">What We Provide</h4>
                                 <div class="widget-content">
                                     <ul class="user-links style-two">
                                         <li>
-                                            <a href="#">
-                                                5 Star
+                                            <a href="{% url 'hotel:getHotels' %}">
+                                                Hotel Room Booking
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="{% url 'car:getCars' %}">
+                                                Car Booking
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="{% url 'plane:getPlanes' %}">
+                                                Flight Booking
                                             </a>
                                         </li>
                                     </ul>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-3 col-md-6 col-sm-12">
+                        <div class="col-lg-4 col-md-6 col-sm-12">
                             <div class="footer-widget links-widget wow fadeInUp" data-wow-delay="200ms">
-                                <h4 class="widget-title">Cars</h4>
+                                <h4 class="widget-title">Partners</h4>
                                 <div class="widget-content">
                                     <ul class="user-links style-two">
                                         <li>
-                                            <a href="#">Toyota</a>
+                                            <a href="{% url 'partners:getRegister' %}">
+                                                Register your hotel rooms
+                                            </a>
                                         </li>
                                         <li>
-                                            <a href="#">Audi</a>
-                                        </li>
-                                        <li>
-                                            <a href="#">Kia</a>
-                                        </li>
-                                        <li>
-                                            <a href="#">BMW</a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-3 col-md-6 col-sm-12">
-                            <div class="footer-widget links-widget wow fadeInUp" data-wow-delay="300ms">
-                                <h4 class="widget-title">Plane Booking</h4>
-                                <div class="widget-content">
-                                    <ul class="user-links style-two">
-                                        <li>
-                                            <a href="#">Book a Plane</a>
+                                            <a href="{% url 'partners:getRegister' %}">
+                                                Rent your car
+                                            </a>
                                         </li>
                                     </ul>
                                 </div>
@@ -126,12 +122,12 @@
                                         </a>
                                     </li>
                                     <li>
-                                        <a href="#">
+                                        <a href="https://www.instagram.com/plutobookings/" target="_blank">
                                             <i class="fab fa-instagram"></i>
                                         </a>
                                     </li>
                                     <li>
-                                        <a href="#">
+                                        <a href="https://www.linkedin.com/company/plutobooking-com" target="_blank">
                                             <i class="fab fa-linkedin-in"></i>
                                         </a>
                                     </li>
