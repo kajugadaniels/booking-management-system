@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from imagekit.processors import ResizeToFill
 from imagekit.models import ProcessedImageField
+from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 
 def partner_logo_upload_path(instance, filename):
@@ -74,6 +75,27 @@ class Partner(AbstractBaseUser, PermissionsMixin):
             self.slug = slug_candidate
 
         super().save(*args, **kwargs)
+
+    # Override PermissionsMixin defaults so we don't clash with account.User
+    groups = models.ManyToManyField(
+        Group,
+        verbose_name="groups",
+        blank=True,
+        related_name="partner_set",
+        related_query_name="partner",
+        help_text=(
+            "The groups this partner belongs to. "
+            "A partner will get all permissions granted to each of their groups."
+        ),
+    )
+    user_permissions = models.ManyToManyField(
+        Permission,
+        verbose_name="user permissions",
+        blank=True,
+        related_name="partner_permissions_set",
+        related_query_name="partner_permission",
+        help_text="Specific permissions for this partner.",
+    )
 
     def __str__(self):
         return self.name
