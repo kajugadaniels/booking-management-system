@@ -10,11 +10,16 @@ from django.shortcuts import render, redirect
 from django.views.decorators.cache import cache_page
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import update_session_auth_hash, logout
+from account.models import User as AccountUser
 
-@login_required
+@login_required(login_url='auth:getLogin')
 def dashboard(request):
-    site_settings = Setting.objects.first()
+    # Ensure only account.User instances access this view
+    if not isinstance(request.user, AccountUser):
+        logout(request)
+        return redirect('auth:getLogin')
 
+    site_settings = Setting.objects.first()
     user = request.user
 
     total_car_bookings = CarBooking.objects.filter(user=user).count()
@@ -38,14 +43,15 @@ def dashboard(request):
 
     return render(request, 'pages/user/dashboard.html', context)
 
-@login_required
+# All other user views similarly require AccountUser
+@login_required(login_url='auth:getLogin')
 def roomBooking(request):
+    if not isinstance(request.user, AccountUser):
+        logout(request)
+        return redirect('auth:getLogin')
     site_settings = Setting.objects.first()
-
-    # Get search query and sorting option from GET params
     query = request.GET.get('q', '')
     sort_by = request.GET.get('sort', 'latest')
-
     bookings = RoomBooking.objects.filter(user=request.user)
 
     if query:
@@ -54,15 +60,13 @@ def roomBooking(request):
             Q(room__hotel__name__icontains=query)
         )
 
-    # Sorting
     if sort_by == 'oldest':
         bookings = bookings.order_by('created_at')
     else:
         bookings = bookings.order_by('-created_at')
 
     paginator = Paginator(bookings, 3)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     context = {
         'settings': site_settings,
@@ -73,13 +77,14 @@ def roomBooking(request):
 
     return render(request, 'pages/user/rooms/index.html', context)
 
-@login_required
+@login_required(login_url='auth:getLogin')
 def carBooking(request):
+    if not isinstance(request.user, AccountUser):
+        logout(request)
+        return redirect('auth:getLogin')
     site_settings = Setting.objects.first()
-
     query = request.GET.get('q', '')
     sort_by = request.GET.get('sort', 'latest')
-
     bookings = CarBooking.objects.filter(user=request.user)
 
     if query:
@@ -94,8 +99,7 @@ def carBooking(request):
         bookings = bookings.order_by('-created_at')
 
     paginator = Paginator(bookings, 3)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     context = {
         'settings': site_settings,
@@ -106,13 +110,14 @@ def carBooking(request):
 
     return render(request, 'pages/user/cars/index.html', context)
 
-@login_required
+@login_required(login_url='auth:getLogin')
 def planeBooking(request):
+    if not isinstance(request.user, AccountUser):
+        logout(request)
+        return redirect('auth:getLogin')
     site_settings = Setting.objects.first()
-
     query = request.GET.get('q', '')
     sort_by = request.GET.get('sort', 'latest')
-
     bookings = PlaneBooking.objects.filter(user=request.user)
 
     if query:
@@ -129,10 +134,8 @@ def planeBooking(request):
         bookings = bookings.order_by('-created_at')
 
     paginator = Paginator(bookings, 6)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
-    # Add formatted fields for display
     for booking in page_obj:
         booking.pretty_trip_type = booking.trip_type.replace('_', ' ').title()
         booking.pretty_travel_class = booking.travel_class.replace('_', ' ').title()
@@ -146,8 +149,11 @@ def planeBooking(request):
 
     return render(request, 'pages/user/planes/index.html', context)
 
-@login_required
+@login_required(login_url='auth:getLogin')
 def profile(request):
+    if not isinstance(request.user, AccountUser):
+        logout(request)
+        return redirect('auth:getLogin')
     site_settings = Setting.objects.first()
     user = request.user
 
@@ -162,15 +168,13 @@ def profile(request):
     else:
         form = UserProfileForm(instance=user)
 
-    context = {
-        'settings': site_settings,
-        'form': form,
-    }
+    return render(request, 'pages/user/profile.html', {'settings': site_settings, 'form': form})
 
-    return render(request, 'pages/user/profile.html', context)
-
-@login_required
+@login_required(login_url='auth:getLogin')
 def changePassword(request):
+    if not isinstance(request.user, AccountUser):
+        logout(request)
+        return redirect('auth:getLogin')
     site_settings = Setting.objects.first()
     user = request.user
 
@@ -179,8 +183,6 @@ def changePassword(request):
         if form.is_valid():
             user.set_password(form.cleaned_data['new_password'])
             user.save()
-
-            # Log out user and redirect to login
             logout(request)
             messages.success(request, "Password updated successfully. Please log in with your new password.")
             return redirect('auth:getLogin')
@@ -189,9 +191,4 @@ def changePassword(request):
     else:
         form = ChangePasswordForm(user=user)
 
-    context = {
-        'settings': site_settings,
-        'form': form,
-    }
-
-    return render(request, 'pages/user/change-password.html', context)
+    return render(request, 'pages/user/change-password.html', {'settings': site_settings, 'form': form})

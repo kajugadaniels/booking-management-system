@@ -53,7 +53,9 @@ class UserLoginForm(forms.Form):
 
         if email and password:
             user = authenticate(email=email, password=password)
-            if user is None:
+            # only allow the primary User model here:
+            from account.models import User as AccountUser
+            if user is None or not isinstance(user, AccountUser):
                 raise forms.ValidationError("Invalid email or password.")
             if not user.is_active:
                 raise forms.ValidationError("This account is inactive.")

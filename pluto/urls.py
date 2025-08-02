@@ -35,3 +35,4 @@ else:
     ]
 
 handler404 = 'base.views.custom_404_view'
+handler403 = 'partner.views.permission_denied_view'

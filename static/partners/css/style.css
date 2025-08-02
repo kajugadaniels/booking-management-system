@@ -8016,7 +8016,6 @@ body.modal-open .select2-container--open .select2-dropdown {
 
 .social-profile {
   text-align: center;
-  background-image: url(../images/other-images/profile-bg.png);
   background-repeat: no-repeat;
   background-size: cover;
 }
@@ -8543,12 +8542,10 @@ td.highlight {
 }
 
 td.details-control {
-  background: url("../images/details_open.png") no-repeat center center;
   cursor: pointer;
 }
 
 tr.shown td.details-control {
-  background: url("../images/details_close.png") no-repeat center center;
 }
 
 .dataTables_scroll ~ .dataTables_paginate {
@@ -10200,7 +10197,6 @@ textarea {
 /*Form Wizard One ends*/
 /*Form Wizard Four Start*/
 .theme-form .wizard-4 {
-  background-image: url(../images/other-images/coming-soon-bg.jpg);
   background-size: cover;
   background-repeat: no-repeat;
 }
@@ -11370,7 +11366,6 @@ textarea {
   margin: auto;
 }
 .avatar-upload div:first-child .avatar-preview > div {
-  background-image: url("../images/forms/user.png");
   width: 100%;
   height: 100%;
   border-radius: 100%;
@@ -12789,7 +12784,6 @@ textarea {
 
 .balance-box {
   text-align: center;
-  background-image: url(../images/dashboard-4/bg-balance.png);
   background-position: right;
   background-size: cover;
 }
@@ -14726,10 +14720,8 @@ textarea {
 }
 
 .default-square .form-switch .form-check-input {
-  background-image: url(../images/switch/square-gray.png);
 }
 .default-square .form-switch .form-check-input:checked {
-  background-image: url(../images/switch/square.svg);
 }
 
 /**=====================
@@ -19029,7 +19021,6 @@ p.data-attributes svg {
 }
 
 .left-msg .msg-img {
-  background-image: url(../images/blog/4.jpg);
   width: 33px;
   height: 33px;
 }
@@ -19068,7 +19059,6 @@ p.data-attributes svg {
 }
 .right-msg .msg-img {
   margin: 0 0 0 10px;
-  background-image: url(../images/blog/comment.jpg);
   width: 33px;
   height: 33px;
 }
@@ -19495,7 +19485,6 @@ p.data-attributes svg {
     3.7 Comingsoon CSS Start
 ==========================**/
 .comingsoon-bgimg {
-  background: url(../images/other-images/coming-soon-bg.jpg);
   background-position: bottom;
   background-size: cover;
 }
@@ -22910,7 +22899,6 @@ p.data-attributes svg {
   overflow: hidden;
 }
 .default-dashboard .profile-greeting .card-body {
-  background-image: url(../../assets/images/dashboard/bg.png);
   background-repeat: no-repeat;
   background-position: center right;
   display: block;
@@ -22961,7 +22949,6 @@ p.data-attributes svg {
   -webkit-text-fill-color: transparent;
   background: -o-linear-gradient(transparent, transparent);
   -webkit-background-clip: text;
-  background-image: -webkit-linear-gradient(transparent, transparent), url(../../assets/images/dashboard/1.gif);
   background-position: left;
   background-size: 130%;
   -webkit-filter: opacity(86%);
@@ -26667,14 +26654,12 @@ p.data-attributes svg {
   text-align: center;
 }
 .error-wrapper .error-400 {
-  background-image: url(../images/other-images/400.png);
   background-position: center;
   background-repeat: no-repeat;
   height: 70vh;
   background-size: contain;
 }
 .error-wrapper.maintenance-bg {
-  background-image: url(../images/other-images/maintenance-bg.jpg);
   background-color: rgba(255, 255, 255, 0.6);
   background-blend-mode: overlay;
 }
@@ -29111,7 +29096,6 @@ section .title p {
 }
 
 .faq-section {
-  background-image: url(../images/landing/bg-1.png);
   background-size: cover;
 }
 .faq-section .d-flex {
@@ -29219,7 +29203,6 @@ section .title p {
 }
 
 .landing-footer {
-  background-image: url(../images/landing/home-bg.png);
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -29733,7 +29716,6 @@ section .title p {
 .landing-home .home-bg {
   padding: 94px 0 110px;
   border-radius: 30px;
-  background-image: url(../images/landing/home-bg.png);
   margin: 78px 43px 64px;
   background-repeat: no-repeat;
   background-position: center;
@@ -30493,7 +30475,6 @@ section .title p {
   transition: all 0.8s;
   background-repeat: no-repeat;
   background-position: center 2px;
-  background-image: url(../images/landing/feature-icon/1.png);
 }
 .feature-section .feature-box .feature-icon:before {
   content: "";
@@ -30507,7 +30488,6 @@ section .title p {
   transition: all 0.8s;
   background-repeat: no-repeat;
   background-position: center 2px;
-  background-image: url(../images/landing/feature-icon/3.png);
 }
 
 .rating-title {
@@ -31507,7 +31487,6 @@ ul.dot-group li {
       -ms-flex-pack: center;
           justify-content: center;
   margin: 0 auto;
-  background: url("../images/login/login_bg.jpg");
   background-position: center;
   padding: 30px 12px;
 }
@@ -33309,7 +33288,6 @@ html {
     3.37 Social-app CSS start
 ==========================**/
 .user-profile .hovercard .socialheader {
-  background: url(../images/social-app/social-image.png);
 }
 .user-profile .hovercard .user-image .share-icons {
   position: absolute;
@@ -34731,7 +34709,6 @@ html {
   margin: 16px 0;
 }
 .user-profile .hovercard .cardheader {
-  background: url(../images/other-images/bg-profile.png);
   background-size: cover;
   background-position: 10%;
   height: 470px;
@@ -41716,7 +41693,6 @@ table.table-bordered thead tr th p {
 }
 
 .iti--allow-dropdown .iti__flag {
-  background-image: url("../images/forms/flags.png");
 }
 
 .select-box {
@@ -44535,7 +44511,6 @@ table.table-bordered thead tr th p {
   }
 }
 .page-wrapper.material-type .page-body-wrapper {
-  background-image: url(../images/other-images/boxbg.jpg);
   background-blend-mode: overlay;
   background-color: rgba(255, 255, 255, 0.5);
 }
@@ -47887,7 +47862,6 @@ html[dir=rtl] body.dark-only .page-wrapper .page-body-wrapper .page-body .card:n
   5.9 Box-layout CSS start
 ==========================**/
 .box-layout {
-  background-image: url(../images/other-images/boxbg.jpg);
   background-blend-mode: overlay;
   background-color: rgba(255, 255, 255, 0.5);
   overflow: hidden;

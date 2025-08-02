@@ -1,6 +1,7 @@
 import os
 import random
 from account.models import *
+from partner.models import *
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -8,6 +9,7 @@ from django.dispatch import receiver
 from django.utils.text import slugify
 from imagekit.processors import ResizeToFill
 from imagekit.models import ProcessedImageField
+from django.core.exceptions import ValidationError
 from django.db.models.signals import post_delete, pre_save
 
 def hotel_image_upload_path(instance, filename):
@@ -24,6 +26,16 @@ class Hotel(models.Model):
     ]
 
     STAR_CHOICES = [(i, f'{i} Star') for i in range(1, 6)]
+
+    partner = models.ForeignKey(
+        Partner,
+        on_delete=models.CASCADE,
+        related_name='hotels',
+        limit_choices_to={'role': 'hotel'},
+        blank=True,
+        null=True,
+        help_text='Assign a Partner whose role is Hotel'
+    )
 
     name = models.CharField(max_length=255)
     description = models.TextField()
@@ -45,6 +57,21 @@ class Hotel(models.Model):
 
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        """
+        Ensure the linked partner truly has role='hotel'.
+        """
+        super().clean()
+        if self.partner.role != 'hotel':
+            raise ValidationError({
+                'partner': 'Selected partner must have the Hotel role.'
+            })
+
+    def save(self, *args, **kwargs):
+        # run full clean to enforce clean() validation
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
