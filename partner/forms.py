@@ -17,9 +17,10 @@ class PartnerRegistrationForm(forms.ModelForm):
 
     class Meta:
         model = Partner
-        fields = ['name', 'email', 'phone_number', 'logo', 'password', 'confirm_password']
+        fields = ['name', 'email', 'phone_number', 'role', 'logo', 'password', 'confirm_password']
         widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Company Name'}),
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Name'}),
+            'role': forms.Select(attrs={'class': 'form-control block mt-1 w-full'}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Email Address'}),
             'phone_number': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Phone Number'}),
         }
