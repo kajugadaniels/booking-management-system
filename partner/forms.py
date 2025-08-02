@@ -6,12 +6,12 @@ from django.core.exceptions import ValidationError
 class PartnerRegistrationForm(forms.ModelForm):
     """Register a new Partner, with password confirmation."""
     password = forms.CharField(
-        widget=forms.PasswordInput(attrs={'placeholder': 'Enter password'}),
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Enter password'}),
         min_length=8,
         label="Password"
     )
     confirm_password = forms.CharField(
-        widget=forms.PasswordInput(attrs={'placeholder': 'Confirm password'}),
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Confirm password'}),
         label="Confirm Password"
     )
 
@@ -19,9 +19,9 @@ class PartnerRegistrationForm(forms.ModelForm):
         model = Partner
         fields = ['name', 'email', 'phone_number', 'logo', 'password', 'confirm_password']
         widgets = {
-            'name': forms.TextInput(attrs={'placeholder': 'Company Name'}),
-            'email': forms.EmailInput(attrs={'placeholder': 'Email Address'}),
-            'phone_number': forms.TextInput(attrs={'placeholder': 'Phone Number'}),
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Company Name'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Email Address'}),
+            'phone_number': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Phone Number'}),
         }
 
     def clean_email(self):
@@ -46,8 +46,8 @@ class PartnerRegistrationForm(forms.ModelForm):
 
 class PartnerLoginForm(forms.Form):
     """Log in an existing Partner."""
-    email = forms.EmailField(widget=forms.EmailInput(attrs={'placeholder': 'Email Address'}))
-    password = forms.CharField(widget=forms.PasswordInput(attrs={'placeholder': 'Password'}))
+    email = forms.EmailField(widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Email Address'}))
+    password = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Password'}))
 
     def clean(self):
         cleaned = super().clean()
