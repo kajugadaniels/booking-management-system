@@ -30,7 +30,7 @@ def getRegister(request):
         'settings': site_settings
     }
 
-    return render(request, 'partners/auth/register.html', context)
+    return render(request, 'partners/pages/auth/register.html', context)
 
 def getLogin(request):
     """
@@ -61,7 +61,7 @@ def getLogin(request):
         'settings': site_settings
     }
 
-    return render(request, 'partners/auth/login.html', context)
+    return render(request, 'partners/pages/auth/login.html', context)
 
 @login_required(login_url='partners:getLogin')
 def logoutUser(request):
