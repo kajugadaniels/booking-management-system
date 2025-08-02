@@ -19,6 +19,10 @@ def partner_logo_upload_path(instance, filename):
     return f"partners/logo_{instance.slug or slugify(instance.name)}_{timestamp}{ext}"
 
 class Partner(AbstractBaseUser, PermissionsMixin):
+    ROLE_CHOICES = [
+        ('hotel', 'Hotel'),
+        ('car_owner', 'Car Owner'),
+    ]
     """
     Custom Partner model for 100% separate authentication.
     Fields:
@@ -27,6 +31,12 @@ class Partner(AbstractBaseUser, PermissionsMixin):
       - reset_otp, otp_created_at: for password resets
       - slug: URL-friendly unique identifier
     """
+    role = models.CharField(
+        max_length=20,
+        choices=ROLE_CHOICES,
+        verbose_name='Partner Role',
+        help_text='Select Hotel or Car Owner'
+    )
     name = models.CharField(max_length=255)
     email = models.EmailField(unique=True)
     phone_number = models.CharField(max_length=15, unique=True)
