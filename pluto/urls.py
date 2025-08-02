@@ -12,7 +12,8 @@ urlpatterns = [
     path('hotels/', include('hotel.urls')),
     path('planes/', include('plane.urls')),
     path('payment/', include('payment.urls')),
-    path('partner/', include('partner.urls')),
+    path('partner/auth/', include('partner.urls')),
+    path('partner/hotel/', include('hotelPartner.urls')),
 ]
 
 # Serve static and media files manually if DEBUG is False
