@@ -1,3 +1,8 @@
-from django.shortcuts import render
+from partner.models import *
+from django.contrib import messages
+from django.contrib.auth import logout
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required
 
-# Create your views here.
+def dashboard(request):
+    return render(request, 'partners/pages/hotel/dashboard.html')
