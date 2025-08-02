@@ -13,6 +13,7 @@ urlpatterns = [
     path('planes/', include('plane.urls')),
     path('payment/', include('payment.urls')),
     path('partner/auth/', include('partner.urls')),
+    path('partner/car/', include('carPartner.urls')),
     path('partner/hotel/', include('hotelPartner.urls')),
 ]
 
