@@ -1,6 +1,9 @@
 from django.apps import AppConfig
 
-
 class PartnerConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
     name = 'partner'
+    verbose_name = 'Partner'
+
+    def ready(self):
+        # Import signal handlers to ensure they're registered
+        import partner.signals  # noqa
