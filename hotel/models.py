@@ -33,7 +33,7 @@ class Hotel(models.Model):
         related_name='hotels',
         limit_choices_to={'role': 'hotel'},
         blank=True,
-        null=True
+        null=True,
         help_text='Assign a Partner whose role is Hotel'
     )
 
