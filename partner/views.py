@@ -52,8 +52,11 @@ def getLogin(request):
         'settings': site_settings
     })
 
-@login_required
+@login_required(login_url='partners:getLogin')
 def logoutUser(request):
+    """
+    Log the partner out and toastr-notify.
+    """
     logout(request)
     messages.success(request, "You have been logged out successfully.")
-    return redirect('auth:getLogin')
+    return redirect('partners:getLogin')
