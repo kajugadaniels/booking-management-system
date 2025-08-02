@@ -1,3 +1,79 @@
+import os
+import random
 from django.db import models
+from partner.managers import *
+from django.utils import timezone
+from django.utils.text import slugify
+from imagekit.processors import ResizeToFill
+from imagekit.models import ProcessedImageField
+from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 
-# Create your models here.
+def partner_logo_upload_path(instance, filename):
+    """
+    Build a unique path for partner logos:
+    media/partners/logo_<slug>_<timestamp>.<ext>
+    """
+    base, ext = os.path.splitext(filename)
+    timestamp = timezone.now().strftime("%Y%m%d%H%M%S")
+    return f"partners/logo_{instance.slug or slugify(instance.name)}_{timestamp}{ext}"
+
+class Partner(AbstractBaseUser, PermissionsMixin):
+    """
+    Custom Partner model for 100% separate authentication.
+    Fields:
+      - name, email, phone_number: core identification
+      - logo: company logo image
+      - reset_otp, otp_created_at: for password resets
+      - slug: URL-friendly unique identifier
+    """
+    name = models.CharField(max_length=255)
+    email = models.EmailField(unique=True)
+    phone_number = models.CharField(max_length=15, unique=True)
+    logo = ProcessedImageField(
+        upload_to=partner_logo_upload_path,
+        processors=[ResizeToFill(300, 300)],
+        format='JPEG',
+        options={'quality': 80},
+        null=True,
+        blank=True,
+    )
+    reset_otp = models.CharField(max_length=7, null=True, blank=True)
+    otp_created_at = models.DateTimeField(null=True, blank=True)
+    slug = models.SlugField(max_length=255, unique=True, blank=True)
+
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = PartnerManager()
+
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['name', 'phone_number']
+
+    def save(self, *args, **kwargs):
+        # Generate or update slug when first saving or when name changes
+        regenerate = False
+        if not self.slug:
+            regenerate = True
+        else:
+            try:
+                orig = Partner.objects.get(pk=self.pk)
+                if orig.name != self.name:
+                    regenerate = True
+            except Partner.DoesNotExist:
+                regenerate = True
+
+        if regenerate:
+            base = slugify(self.name)
+            slug_candidate = base
+            # Ensure uniqueness by appending random numbers if needed
+            while Partner.objects.filter(slug=slug_candidate).exclude(pk=self.pk).exists():
+                slug_candidate = f"{base}-{random.randint(1000, 9999)}"
+            self.slug = slug_candidate
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
