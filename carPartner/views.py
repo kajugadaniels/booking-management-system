@@ -65,43 +65,8 @@ def addCar(request):
     return render(request, 'partners/pages/car/cars/create.html', context)
 
 @car_owner_required
-def editCar(request, car_id):
-    """
-    Edit an existing Car. Partner cannot be changed.
-    Only updates the fields the partner modifies; others stay intact.
-    """
-    car = get_object_or_404(Car, pk=car_id, partner=request.user)
-
-    if request.method == 'POST':
-        form = CarForm(request.POST, request.FILES, instance=car)
-        img_fs = CarImageFormSet(
-            request.POST, request.FILES,
-            instance=car, prefix='images'
-        )
-        feat_fs = CarFeatureFormSet(
-            request.POST, instance=car, prefix='features'
-        )
-
-        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
-            form.save()            # partner FK unchanged
-            img_fs.save()          # add/update/delete images
-            feat_fs.save()         # add/update/delete features
-
-            messages.success(request, "Car updated successfully.")
-            return redirect('carPartner:getCars')
-        else:
-            messages.error(request, "Please correct the errors below.")
-    else:
-        form = CarForm(instance=car)
-        img_fs = CarImageFormSet(instance=car, prefix='images')
-        feat_fs = CarFeatureFormSet(instance=car, prefix='features')
-
-    return render(request, 'partners/pages/car/cars/edit.html', {
-        'form': form,
-        'image_formset': img_fs,
-        'feature_formset': feat_fs,
-        'car': car,
-    })
+def editCar(request):
+    return render(request, 'partners/pages/car/cars/edit.html')
 
 @car_owner_required
 def deleteCar(request, car_id):
