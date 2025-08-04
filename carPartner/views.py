@@ -69,8 +69,18 @@ def editCar(request):
     return render(request, 'partners/pages/car/cars/edit.html')
 
 @car_owner_required
-def deleteCar(request):
-    pass
+def deleteCar(request, car_id):
+    """
+    Delete a Car belonging to the logged-in partner.
+    """
+    # Ensure the car exists and belongs to this partner
+    car = get_object_or_404(Car, pk=car_id, partner=request.user)
+
+    car_name = car.name
+    car.delete()
+    messages.success(request, f'Car "{car_name}" was deleted successfully.')
+
+    return redirect('carPartner:getCars')
 
 @car_owner_required
 def getBookings(request):
