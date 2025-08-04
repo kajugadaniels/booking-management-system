@@ -64,17 +64,19 @@
       </div>
     </div>
 
+    <!-- now load toastr -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <!-- initialize and show messages -->
     <script>
-        toastr.options = {
-            "positionClass": "toast-top-right",
-            "timeOut": "5000",
-        };
-        {% if messages %}
-            {% for msg in messages %}
-                toastr["{{ msg.tags }}"]("{{ msg }}");
-            {% endfor %}
-        {% endif %}
+      toastr.options = {
+        "positionClass": "toast-top-right",
+        "timeOut": "5000",
+      };
+      {% if messages %}
+        {% for msg in messages %}
+          toastr["{{ msg.tags }}"]("{{ msg }}");
+        {% endfor %}
+      {% endif %}
     </script>
 
     <script src="{% static 'partners/js/jquery.min.js' %}"></script>
