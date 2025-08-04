@@ -1,4 +1,5 @@
 from partner.models import *
+from carPartner.forms import *
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.shortcuts import render, redirect
@@ -14,7 +15,28 @@ def getCars(request):
 
 @car_owner_required
 def addCar(request):
-    return render(request, 'partners/pages/car/cars/create.html')
+    """
+    Display & process the 'Add New Car' form.
+    Automatically associates the new Car with request.user.
+    """
+    if request.method == 'POST':
+        form = CarForm(request.POST)
+        if form.is_valid():
+            car = form.save(commit=False)
+            car.partner = request.user
+            car.save()
+            messages.success(request, "Car created successfully.")
+            return redirect('carPartner:getCars')
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = CarForm()
+
+    context = {
+        'form': form
+    }
+
+    return render(request, 'partners/pages/car/cars/create.html', context)
 
 @car_owner_required
 def editCar(request):
