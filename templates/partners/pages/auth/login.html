@@ -29,7 +29,9 @@
     <div class="container-fluid">
       <div class="row">
         <div class="col-xl-7 d-none d-xl-block">
-          <img class="bg-img-cover bg-center" src="https://www.kcc.rw/uploads/9/8/2/4/98249186/dome-business-class-lounge_orig.jpg" alt="looginpage" />
+          <img class="bg-img-cover bg-center"
+               src="https://www.kcc.rw/uploads/9/8/2/4/98249186/dome-business-class-lounge_orig.jpg"
+               alt="login page" />
         </div>
         <div class="col-xl-5 p-0">
           <div class="login-card login-dark">
@@ -38,23 +40,58 @@
                 <a class="logo text-start" href="#">Welcome Again at Pluto Booking</a>
               </div>
               <div class="login-main">
-                <form class="theme-form" method="POST">
+                <form class="theme-form" method="POST" novalidate>
                   {% csrf_token %}
+
                   <h4>Log in to account</h4>
-                  <p>by entering the user's email and password</p>
+                  <p>By entering your email and password below</p>
+
+                  {# Display non-field (general) form errors #}
+                  {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                      <ul class="mb-0">
+                        {% for error in form.non_field_errors %}
+                          <li>{{ error }}</li>
+                        {% endfor %}
+                      </ul>
+                    </div>
+                  {% endif %}
+
                   <div class="form-group">
                     <label class="col-form-label">Email Address</label>
                     {{ form.email }}
+                    {% if form.email.errors %}
+                      {% for error in form.email.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                      {% endfor %}
+                    {% endif %}
                   </div>
+
                   <div class="form-group">
                     <label class="col-form-label">Password</label>
-                    <div class="form-input position-relative">{{ form.password }}</div>
+                    <div class="form-input position-relative">
+                      {{ form.password }}
+                    </div>
+                    {% if form.password.errors %}
+                      {% for error in form.password.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                      {% endfor %}
+                    {% endif %}
                   </div>
+
                   <p class="mt-2 mb-3 text-sm">
-                    Don't have an account? <a href="{% url 'partners:getRegister' %}" class="text-blue-500">Register</a>
+                    Don't have an account?
+                    <a href="{% url 'partners:getRegister' %}" class="text-blue-500">
+                      Register
+                    </a>
                   </p>
+
                   <div class="form-group mb-0">
-                    <button class="btn btn-primary btn-block w-100" type="submit" style="height: 50px;">Sign In</button>
+                    <button class="btn btn-primary btn-block w-100"
+                            type="submit"
+                            style="height: 50px;">
+                      Sign In
+                    </button>
                   </div>
                 </form>
               </div>
@@ -66,15 +103,15 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
     <script>
-        toastr.options = {
-            "positionClass": "toast-top-right",
-            "timeOut": "5000",
-        };
-        {% if messages %}
-            {% for msg in messages %}
-                toastr["{{ msg.tags }}"]("{{ msg }}");
-            {% endfor %}
-        {% endif %}
+      toastr.options = {
+        "positionClass": "toast-top-right",
+        "timeOut": "5000",
+      };
+      {% if messages %}
+        {% for msg in messages %}
+          toastr["{{ msg.tags }}"]("{{ msg }}");
+        {% endfor %}
+      {% endif %}
     </script>
 
     <script src="{% static 'partners/js/jquery.min.js' %}"></script>
