@@ -1,9 +1,81 @@
 {% extends 'layouts/partners.html' %}
 
 {% block content %}
+<div class="container mt-4">
+  <h2>Add New Car</h2>
 
-    <div class="container-fluid">
-        Add Car
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-md-6">
+        {{ form.name.label_tag }}{{ form.name }}
+      </div>
+      <div class="col-md-6">
+        {{ form.car_brand.label_tag }}{{ form.car_brand }}
+      </div>
+      <div class="col-md-6">
+        {{ form.car_type.label_tag }}{{ form.car_type }}
+      </div>
+      <div class="col-md-6">
+        {{ form.condition.label_tag }}{{ form.condition }}
+      </div>
+      <div class="col-md-6">
+        {{ form.fuel_type.label_tag }}{{ form.fuel_type }}
+      </div>
+      <div class="col-md-6">
+        {{ form.doors.label_tag }}{{ form.doors }}
+      </div>
+      <div class="col-md-6">
+        {{ form.year.label_tag }}{{ form.year }}
+      </div>
+      <div class="col-md-6">
+        {{ form.transmission.label_tag }}{{ form.transmission }}
+      </div>
+      <div class="col-md-6">
+        {{ form.color.label_tag }}{{ form.color }}
+      </div>
+      <div class="col-md-6">
+        {{ form.body.label_tag }}{{ form.body }}
+      </div>
+      <div class="col-md-6">
+        {{ form.engine_capacity.label_tag }}{{ form.engine_capacity }}
+      </div>
+      <div class="col-md-6">
+        {{ form.mileage.label_tag }}{{ form.mileage }}
+      </div>
+      <div class="col-md-6">
+        {{ form.price_per_day.label_tag }}{{ form.price_per_day }}
+      </div>
+      <div class="col-12">
+        {{ form.description.label_tag }}{{ form.description }}
+      </div>
+      <div class="col-12 form-check">
+        {{ form.is_available }} {{ form.is_available.label_tag }}
+      </div>
+      <div class="col-12">
+        <button type="submit" class="btn btn-primary">Create Car</button>
+        <a href="{% url 'carPartner:getCars' %}" class="btn btn-secondary">Cancel</a>
+      </div>
     </div>
+  </form>
+</div>
 
+{# Select2 for searchable dropdowns #}
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/css/select2.min.css" rel="stylesheet"/>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js"></script>
+<script>
+  $(document).ready(function() {
+    $('.select2').select2({ width: '100%' });
+  });
+</script>
 {% endblock %}
