@@ -19,3 +19,7 @@ def addCar(request):
 @car_owner_required
 def editCar(request):
     return render(request, 'partners/pages/car/cars/edit.html')
+
+@car_owner_required
+def deleteCar(request):
+    pass
