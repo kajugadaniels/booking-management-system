@@ -1,4 +1,5 @@
 from partner.models import *
+from payment.models import *
 from carPartner.forms import *
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -162,4 +163,23 @@ def bookingApprove(request, booking_id):
 
 @car_owner_required
 def getPayments(request):
-    return render(request, 'partners/pages/car/payments/index.html')
+    """
+    List all payments for car bookings of the logged-in partner.
+    """
+    # Fetch payments whose booking.car.partner == request.user
+    payments_qs = (
+        CarPayment.objects
+        .select_related('booking__car', 'booking__user')
+        .filter(booking__car__partner=request.user)
+        .order_by('-created_at')
+    )
+
+    paginator = Paginator(payments_qs, 10)  # 10 payments per page
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+    }
+
+    return render(request, 'partners/pages/car/payments/index.html', context)
