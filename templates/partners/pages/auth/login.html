@@ -41,11 +41,15 @@
                 <form class="theme-form" method="POST">
                   {% csrf_token %}
                   {% if messages %}
-                    <ul class="alert alert-danger">
-                      {% for msg in messages %}
-                        <li>{{ msg }}</li>
-                      {% endfor %}
-                    </ul>
+                    {% for msg in messages %}
+                      {% if 'error' in msg.tags %}
+                        <div class="alert alert-danger">{{ msg }}</div>
+                      {% elif 'success' in msg.tags %}
+                        <div class="alert alert-success">{{ msg }}</div>
+                      {% else %}
+                        <div class="alert alert-info">{{ msg }}</div>
+                      {% endif %}
+                    {% endfor %}
                   {% endif %}
                   <h4>Log in to account</h4>
                   <p>by entering the user's email and password</p>
