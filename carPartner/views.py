@@ -115,8 +115,50 @@ def getBookings(request):
     return render(request, 'partners/pages/car/bookings/index.html', context)
 
 @car_owner_required
-def bookingApprove(request):
-    return render(request, 'partners/pages/car/bookings/approve.html')
+def bookingDetail(request, booking_id):
+    """
+    Show full details of a single booking.
+    """
+    booking = get_object_or_404(
+        CarBooking.objects.select_related('car', 'user'),
+        pk=booking_id,
+        car__partner=request.user
+    )
+
+    context = {
+        'booking': booking,
+    }
+
+    return render(request, 'partners/pages/car/bookings/show.html', context)
+
+@car_owner_required
+def bookingApprove(request, booking_id):
+    """
+    Allow partner to change booking status.
+    GET: show form; POST: update status and redirect back.
+    """
+    booking = get_object_or_404(
+        CarBooking,
+        pk=booking_id,
+        car__partner=request.user
+    )
+
+    if request.method == 'POST':
+        new_status = request.POST.get('status')
+        if new_status in dict(CarBooking.STATUS_CHOICES):
+            booking.status = new_status
+            booking.save(update_fields=['status'])
+            messages.success(request, "Booking status updated successfully.")
+            return redirect('carPartner:getBookings')
+        else:
+            messages.error(request, "Invalid status selected.")
+
+    context = {
+        'booking': booking,
+        'status_choices': CarBooking.STATUS_CHOICES,
+    }
+
+    return render(request, 'partners/pages/car/bookings/approve.html', context)
 
 @car_owner_required
 def getPayments(request):
