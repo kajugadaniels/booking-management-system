@@ -43,15 +43,16 @@ def getRegister(request):
     return render(request, 'partners/pages/auth/register.html', context)
 
 def getLogin(request):
-    """
-    Handle GET & POST for partner login.
-    On success: toastr welcome + redirect to role-based dashboard.
-    """
+    logger.debug("Entered getLogin view; method=%s", request.method)
+
     site_settings = Setting.objects.first()
     if request.method == 'POST':
+        logger.debug("Login POST data: %s", request.POST.dict())
         form = PartnerLoginForm(request.POST)
         if form.is_valid():
             partner = form.cleaned_data['partner']
+            logger.info("Partner authenticated: email=%s, role=%s", 
+                        partner.email, partner.role)
             login(request, partner, backend='partner.backends.PartnerBackend')
             messages.success(request, f"Welcome back, {partner.name}!")
             # Redirect based on partner role
@@ -59,18 +60,24 @@ def getLogin(request):
                 return redirect('hotelPartner:dashboard')
             elif partner.role == 'car_owner':
                 return redirect('carPartner:dashboard')
-            # Fallback if somehow no role matched
-            return redirect('base:home')
+            else:
+                logger.warning("Partner has unknown role: %s", partner.role)
+                return redirect('base:home')
         else:
+            logger.warning("Login failed; form errors=%s", form.errors.as_json())
             messages.error(request, "Login failed. Please check your credentials.")
+            # Show detailed field errors as info messages
+            for field, errors in form.errors.items():
+                for error in errors:
+                    messages.info(request, f"{field.capitalize()}: {error}")
     else:
         form = PartnerLoginForm()
+        logger.debug("Rendering empty login form")
 
     context = {
         'form': form,
         'settings': site_settings
     }
-
     return render(request, 'partners/pages/auth/login.html', context)
 
 @partner_required
