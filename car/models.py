@@ -151,6 +151,17 @@ class Car(models.Model):
                 'partner': 'Selected partner must have the Car Owner role.'
             })
 
+    def clean(self):
+        """
+        Ensure the linked partner truly has role='car_owner'.
+        Only enforce if a partner is actually assigned.
+        """
+        super().clean()
+        if self.partner and self.partner.role != 'car_owner':
+            raise ValidationError({
+                'partner': 'Selected partner must have the Car Owner role.'
+            })
+
     def save(self, *args, **kwargs):
         # Enforce role check via full_clean()
         self.full_clean()
