@@ -20,18 +20,17 @@ def addCar(request):
     plus dynamic images & features via inline formsets.
     """
     if request.method == 'POST':
-        form = CarForm(request.POST)
-        img_fs = CarImageFormSet(request.POST, request.FILES, prefix='images')
-        feat_fs = CarFeatureFormSet(request.POST, prefix='features')
+        form = CarForm(request.POST, request.FILES)
+        # assign partner so Model.clean() won't see None
+        form.instance.partner = request.user
+
+        img_fs = CarImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
+        feat_fs = CarFeatureFormSet(request.POST, instance=form.instance, prefix='features')
 
         if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
-            car = form.save(commit=False)
-            car.partner = request.user  # assign the logged-in partner
-            car.save()
-
+            car = form.save()  # partner already set
             img_fs.instance = car
             img_fs.save()
-
             feat_fs.instance = car
             feat_fs.save()
 
