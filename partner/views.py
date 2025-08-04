@@ -35,8 +35,17 @@ def getRegister(request):
 def getLogin(request):
     """
     Handle GET & POST for partner login.
-    On success: toastr welcome + redirect to role-based dashboard.
+    On success: welcome message + redirect to role-based dashboard.
     """
+    # 1) If already logged in as a partner, send straight to their dashboard
+    if request.user.is_authenticated and isinstance(request.user, PartnerUser):
+        if request.user.role == 'hotel':
+            return redirect('hotelPartner:dashboard')
+        elif request.user.role == 'car_owner':
+            return redirect('carPartner:dashboard')
+        else:
+            return redirect('base:home')
+
     site_settings = Setting.objects.first()
     if request.method == 'POST':
         form = PartnerLoginForm(request.POST)
@@ -44,25 +53,20 @@ def getLogin(request):
             partner = form.cleaned_data['partner']
             login(request, partner, backend='partner.backends.PartnerBackend')
             messages.success(request, f"Welcome back, {partner.name}!")
-            # Redirect based on partner role
             if partner.role == 'hotel':
                 return redirect('hotelPartner:dashboard')
-            elif partner.role == 'car_owner':
-                return redirect('carPartner:dashboard')
-            # Fallback if somehow no role matched
-            return redirect('base:home')
+            return redirect('carPartner:dashboard')
         else:
-            print("🔴 Partner login form errors:", form.errors.as_json())
-            messages.error(request, "Login failed. Check the console for details.")
+            # print errors to console for debugging
+            print("🔴 Partner login form errors:", form.errors)
+            messages.error(request, "Login failed. Please check your credentials.")
     else:
         form = PartnerLoginForm()
 
-    context = {
+    return render(request, 'partners/pages/auth/login.html', {
         'form': form,
         'settings': site_settings
-    }
-
-    return render(request, 'partners/pages/auth/login.html', context)
+    })
 
 @partner_required
 def logoutUser(request):
