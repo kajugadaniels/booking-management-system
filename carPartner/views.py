@@ -67,27 +67,25 @@ def addCar(request):
 @car_owner_required
 def editCar(request, car_id):
     """
-    Edit an existing Car. The 'partner' field is immutable;
-    other fields, images & features can be added/removed.
+    Edit an existing Car. Partner cannot be changed.
+    Only updates the fields the partner modifies; others stay intact.
     """
     car = get_object_or_404(Car, pk=car_id, partner=request.user)
 
     if request.method == 'POST':
         form = CarForm(request.POST, request.FILES, instance=car)
-        images_fs = CarImageFormSet(
+        img_fs = CarImageFormSet(
             request.POST, request.FILES,
             instance=car, prefix='images'
         )
-        features_fs = CarFeatureFormSet(
-            request.POST,
-            instance=car, prefix='features'
+        feat_fs = CarFeatureFormSet(
+            request.POST, instance=car, prefix='features'
         )
 
-        if form.is_valid() and images_fs.is_valid() and features_fs.is_valid():
-            # partner stays unchanged
-            updated_car = form.save()
-            images_fs.save()
-            features_fs.save()
+        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
+            form.save()            # partner FK unchanged
+            img_fs.save()          # add/update/delete images
+            feat_fs.save()         # add/update/delete features
 
             messages.success(request, "Car updated successfully.")
             return redirect('carPartner:getCars')
@@ -95,17 +93,15 @@ def editCar(request, car_id):
             messages.error(request, "Please correct the errors below.")
     else:
         form = CarForm(instance=car)
-        images_fs = CarImageFormSet(instance=car, prefix='images')
-        features_fs = CarFeatureFormSet(instance=car, prefix='features')
+        img_fs = CarImageFormSet(instance=car, prefix='images')
+        feat_fs = CarFeatureFormSet(instance=car, prefix='features')
 
-    context = {
+    return render(request, 'partners/pages/car/cars/edit.html', {
         'form': form,
-        'image_formset': images_fs,
-        'feature_formset': features_fs,
+        'image_formset': img_fs,
+        'feature_formset': feat_fs,
         'car': car,
-    }
-
-    return render(request, 'partners/pages/car/cars/edit.html', context)
+    })
 
 @car_owner_required
 def deleteCar(request, car_id):
