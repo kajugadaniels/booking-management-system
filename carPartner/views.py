@@ -56,23 +56,48 @@ def addCar(request):
 
 @car_owner_required
 def editCar(request, car_id):
+    """
+    Edit an existing Car belonging to the logged-in Car Owner, with detailed error reporting.
+    """
     car = get_object_or_404(Car, id=car_id, partner=request.user)
+
     if request.method == 'POST':
-        form    = CarUpdateForm(request.POST, request.FILES, instance=car)
-        imgs_fs = CarImageFormSet(request.POST, request.FILES, instance=car, prefix='images')
-        feats_fs= CarFeatureFormSet(request.POST, instance=car, prefix='features')
+        form     = CarUpdateForm(request.POST, request.FILES, instance=car)
+        imgs_fs   = CarImageFormSet(request.POST, request.FILES, instance=car, prefix='images')
+        feats_fs  = CarFeatureFormSet(request.POST, instance=car, prefix='features')
+
         if form.is_valid() and imgs_fs.is_valid() and feats_fs.is_valid():
             form.save()
             imgs_fs.save()
             feats_fs.save()
             messages.success(request, "Car updated successfully.")
             return redirect('carPartner:getCars')
-        messages.error(request, "Please fix the errors below.")
+        else:
+            # Collect detailed errors
+            detailed_errors = {
+                'form_errors': form.errors,
+                'images_errors': imgs_fs.errors,
+                'features_errors': feats_fs.errors,
+            }
+            # Log to console
+            import json
+            print("❌ editCar validation errors:\n", json.dumps(detailed_errors, default=str, indent=2))
+            # Attach to context for template access
+            messages.error(request, "Please fix the errors below.")
+            context = {
+                'form': form,
+                'img_fs': imgs_fs,
+                'feat_fs': feats_fs,
+                'car': car,
+                'detailed_errors': detailed_errors,
+            }
+            return render(request, 'partners/pages/car/cars/edit.html', context)
     else:
         form     = CarUpdateForm(instance=car)
         imgs_fs  = CarImageFormSet(instance=car, prefix='images')
         feats_fs = CarFeatureFormSet(instance=car, prefix='features')
 
+    # Initial GET or successful save redirects above
     context = {
         'form': form,
         'img_fs': imgs_fs,
