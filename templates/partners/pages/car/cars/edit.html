@@ -2,88 +2,100 @@
 {% load static %}
 
 {% block content %}
-<div class="container-fluid px-4 mt-4">
+<div class="container-fluid mt-4">
   <h2>Edit Car: {{ car.name }}</h2>
 
-  <form method="post" enctype="multipart/form-data" novalidate>
+  {# Global messages #}
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="POST" enctype="multipart/form-data">
     {% csrf_token %}
 
-    {# Display messages #}
-    {% if messages %}
-      {% for msg in messages %}
-        <div class="alert alert-{{ msg.tags }} alert-dismissible fade show">
-          {{ msg }}
-          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-      {% endfor %}
+    {# Non-field errors for main form #}
+    {% if form.non_field_errors %}
+      <ul class="alert alert-danger">
+        {% for err in form.non_field_errors %}
+          <li>{{ err }}</li>
+        {% endfor %}
+      </ul>
     {% endif %}
 
-    {# Main Car form fields #}
-    <div class="row">
-      <div class="col-lg-8">
-        {% for field in form %}
-          <div class="mb-3">
-            {{ field.label_tag }}
-            {{ field }}
-            {% if field.errors %}
-              <div class="text-danger small">{{ field.errors|striptags }}</div>
-            {% endif %}
-          </div>
-        {% endfor %}
-      </div>
-    </div>
-
-    <hr>
-    <h4>Images</h4>
-    {{ image_formset.management_form }}
-    {% for img_form in image_formset %}
-      <div class="row mb-3 align-items-center">
-        <div class="col-md-3">
-          {% if img_form.instance.pk and img_form.instance.image %}
-            <img src="{{ img_form.instance.image.url }}" class="img-fluid rounded mb-1">
-          {% endif %}
-          {{ img_form.image }}
-          {% if img_form.errors.image %}
-            <div class="text-danger small">{{ img_form.errors.image }}</div>
-          {% endif %}
-        </div>
+    <div class="row g-3">
+      {% for field in form.visible_fields %}
         <div class="col-md-6">
-          {{ img_form.caption }}
-          {% if img_form.errors.caption %}
-            <div class="text-danger small">{{ img_form.errors.caption }}</div>
+          <label class="form-label">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}
+            <small class="form-text text-muted">{{ field.help_text }}</small>
+          {% endif %}
+          {% if field.errors %}
+            <div class="text-danger">{{ field.errors|first }}</div>
           {% endif %}
         </div>
-        <div class="col-md-2">
-          <div class="form-check">
-            {{ img_form.DELETE }} <label class="form-check-label">Remove</label>
-          </div>
-        </div>
-      </div>
-    {% endfor %}
+      {% endfor %}
+    </div>
 
     <hr>
-    <h4>Features</h4>
-    {{ feature_formset.management_form }}
-    {% for feat_form in feature_formset %}
-      <div class="row mb-3 align-items-end">
-        <div class="col-md-8">
-          {{ feat_form.feature }}
-          {% if feat_form.errors.feature %}
-            <div class="text-danger small">{{ feat_form.errors.feature }}</div>
-          {% endif %}
-        </div>
-        <div class="col-md-2">
-          <div class="form-check">
-            {{ feat_form.DELETE }} <label class="form-check-label">Remove</label>
-          </div>
-        </div>
-      </div>
-    {% endfor %}
 
-    <div class="mt-4">
-      <button type="submit" class="btn btn-primary">Save Changes</button>
-      <a href="{% url 'carPartner:getCars' %}" class="btn btn-secondary ms-2">Cancel</a>
+    <h4>Images</h4>
+    {% if image_formset.non_form_errors %}
+      <div class="alert alert-danger">
+        {{ image_formset.non_form_errors }}
+      </div>
+    {% endif %}
+    <div class="row">
+      {% for subform in image_formset.forms %}
+        <div class="col-md-4 mb-3 border p-3 rounded">
+          {% if subform.instance.pk %}
+            <img src="{{ subform.instance.image.url }}" class="img-fluid mb-2" alt="">
+          {% endif %}
+          {{ subform.image.label_tag }}
+          {{ subform.image }}
+          {% if subform.errors.image %}
+            <div class="text-danger">{{ subform.errors.image|first }}</div>
+          {% endif %}
+
+          {{ subform.caption.label_tag }}
+          {{ subform.caption }}
+          {% if subform.errors.caption %}
+            <div class="text-danger">{{ subform.errors.caption|first }}</div>
+          {% endif %}
+
+          {{ subform.DELETE }} <label>Remove</label>
+        </div>
+      {% endfor %}
     </div>
+
+    <hr>
+
+    <h4>Features</h4>
+    {% if feature_formset.non_form_errors %}
+      <div class="alert alert-danger">
+        {{ feature_formset.non_form_errors }}
+      </div>
+    {% endif %}
+    <div class="row">
+      {% for subform in feature_formset.forms %}
+        <div class="col-md-4 mb-3">
+          {{ subform.feature.label_tag }}
+          {{ subform.feature }}
+          {% if subform.errors.feature %}
+            <div class="text-danger">{{ subform.errors.feature|first }}</div>
+          {% endif %}
+          {{ subform.DELETE }} <label>Remove</label>
+        </div>
+      {% endfor %}
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+    <a href="{% url 'carPartner:getCars' %}" class="btn btn-secondary ms-2">Cancel</a>
   </form>
 </div>
 {% endblock %}
