@@ -27,3 +27,7 @@ def deleteCar(request):
 @car_owner_required
 def getBookings(request):
     return render(request, 'partners/pages/car/bookings/index.html')
+
+@car_owner_required
+def bookingApprove(request):
+    return render(request, 'partners/pages/car/bookings/approve.html')
