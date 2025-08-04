@@ -27,15 +27,15 @@
         {% for err in form.price_per_day.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
       </div>
       <div class="col-md-4">
-        {{ form.car_brand.label_tag }} {{ form.car_brand|add_class:"select2" }}
+        {{ form.car_brand.label_tag }} {{ form.car_brand }}
         {% for err in form.car_brand.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
       </div>
       <div class="col-md-4">
-        {{ form.car_type.label_tag }} {{ form.car_type|add_class:"select2" }}
+        {{ form.car_type.label_tag }} {{ form.car_type }}
         {% for err in form.car_type.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
       </div>
       <div class="col-md-4">
-        {{ form.condition.label_tag }} {{ form.condition|add_class:"select2" }}
+        {{ form.condition.label_tag }} {{ form.condition }}
         {% for err in form.condition.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
       </div>
       <!-- add the rest of basic fields similarly... -->
@@ -70,7 +70,7 @@
       {% for subform in feat_fs %}
         <div class="col-md-4 mb-3">
           {{ subform.feature.label_tag }}
-          {{ subform.feature|add_class:"select2" }}
+          {{ subform.feature }}
           {% for err in subform.feature.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
         </div>
       {% endfor %}
