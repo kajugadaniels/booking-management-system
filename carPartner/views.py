@@ -67,32 +67,41 @@ def addCar(request):
 @car_owner_required
 def editCar(request, car_id):
     """
-    Edit a Car belonging to the logged-in partner.
+    Edit an existing Car. The 'partner' field is immutable;
+    other fields, images & features can be added/removed.
     """
     car = get_object_or_404(Car, pk=car_id, partner=request.user)
 
     if request.method == 'POST':
         form = CarForm(request.POST, request.FILES, instance=car)
-        img_fs = CarImageFormset(request.POST, request.FILES, instance=car, prefix='images')
-        feat_fs = CarFeatureFormset(request.POST, instance=car, prefix='features')
+        images_fs = CarImageFormSet(
+            request.POST, request.FILES,
+            instance=car, prefix='images'
+        )
+        features_fs = CarFeatureFormSet(
+            request.POST,
+            instance=car, prefix='features'
+        )
 
-        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
-            form.save()
-            img_fs.save()
-            feat_fs.save()
-            messages.success(request, f'Car "{car.name}" updated successfully.')
+        if form.is_valid() and images_fs.is_valid() and features_fs.is_valid():
+            # partner stays unchanged
+            updated_car = form.save()
+            images_fs.save()
+            features_fs.save()
+
+            messages.success(request, "Car updated successfully.")
             return redirect('carPartner:getCars')
         else:
             messages.error(request, "Please correct the errors below.")
     else:
         form = CarForm(instance=car)
-        img_fs = CarImageFormset(instance=car, prefix='images')
-        feat_fs = CarFeatureFormset(instance=car, prefix='features')
+        images_fs = CarImageFormSet(instance=car, prefix='images')
+        features_fs = CarFeatureFormSet(instance=car, prefix='features')
 
     context = {
         'form': form,
-        'img_fs': img_fs,
-        'feat_fs': feat_fs,
+        'image_formset': images_fs,
+        'feature_formset': features_fs,
         'car': car,
     }
 
