@@ -15,4 +15,6 @@ urlpatterns = [
 
     path('bookings/', getBookings, name="getBookings"),
     path('booking/1/approve/', bookingApprove, name="bookingApprove"),
+
+    path('payments/', getPayments, name="getPayments"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

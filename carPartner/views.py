@@ -31,3 +31,7 @@ def getBookings(request):
 @car_owner_required
 def bookingApprove(request):
     return render(request, 'partners/pages/car/bookings/approve.html')
+
+@car_owner_required
+def getPayments(request):
+    return render(request, 'partners/pages/car/payments/index.html')
