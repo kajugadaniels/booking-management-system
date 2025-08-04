@@ -40,6 +40,13 @@
               <div class="login-main">
                 <form class="theme-form" method="POST">
                   {% csrf_token %}
+                  {% if messages %}
+                    <ul class="alert alert-danger">
+                      {% for msg in messages %}
+                        <li>{{ msg }}</li>
+                      {% endfor %}
+                    </ul>
+                  {% endif %}
                   <h4>Log in to account</h4>
                   <p>by entering the user's email and password</p>
                   <div class="form-group">
