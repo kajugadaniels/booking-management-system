@@ -2,8 +2,8 @@ from partner.models import *
 from carPartner.forms import *
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.shortcuts import render, redirect
 from partner.decorators import car_owner_required
+from django.shortcuts import render, redirect, get_object_or_404
 
 @car_owner_required
 def dashboard(request):
@@ -65,8 +65,38 @@ def addCar(request):
     return render(request, 'partners/pages/car/cars/create.html', context)
 
 @car_owner_required
-def editCar(request):
-    return render(request, 'partners/pages/car/cars/edit.html')
+def editCar(request, car_id):
+    """
+    Edit an existing Car belonging to the logged-in Car Owner.
+    """
+    car = get_object_or_404(Car, id=car_id, partner=request.user)
+
+    if request.method == 'POST':
+        form     = CarForm(request.POST, request.FILES, instance=car)
+        img_fs   = CarImageFormSet(request.POST, request.FILES, instance=car, prefix='images')
+        feat_fs  = CarFeatureFormSet(request.POST, instance=car, prefix='features')
+
+        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
+            form.save()
+            img_fs.save()
+            feat_fs.save()
+            messages.success(request, "Car updated successfully.")
+            return redirect('carPartner:getCars')
+        else:
+            messages.error(request, "Please fix the errors below.")
+    else:
+        form     = CarForm(instance=car)
+        img_fs   = CarImageFormSet(instance=car, prefix='images')
+        feat_fs  = CarFeatureFormSet(instance=car, prefix='features')
+
+    context = {
+        'form': form,
+        'img_fs': img_fs,
+        'feat_fs': feat_fs,
+        'car': car,
+    }
+
+    return render(request, 'partners/pages/car/cars/edit.html', context)
 
 @car_owner_required
 def deleteCar(request):
