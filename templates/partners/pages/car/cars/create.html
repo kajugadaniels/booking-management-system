@@ -1,94 +1,109 @@
 {% extends 'layouts/partners.html' %}
-{% load static %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-  <h3 class="mb-4">Add New Car</h3>
-  <form method="post" enctype="multipart/form-data">
+  <h2>Add New Car</h2>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="POST" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
-    <div class="card p-4 mb-4">
-      <h5>Basic Details</h5>
-      <div class="row g-3">
-        {% for field in form %}
+    {{ form.non_field_errors }}  
+
+    <div class="row g-3">
+      {% for field in form.visible_fields %}
         <div class="col-md-6">
-          <label>{{ field.label }}</label>
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field }}
           {% if field.errors %}
-            <div class="text-danger">{{ field.errors|striptags }}</div>
+            <div class="text-danger small">
+              {{ field.errors|join:", " }}
+            </div>
           {% endif %}
         </div>
-        {% endfor %}
-      </div>
+      {% endfor %}
     </div>
 
-    <div class="card p-4 mb-4">
-      <h5>Images</h5>
-      {{ image_formset.management_form }}
-      <div id="images-formset">
-        {% for subform in image_formset.forms %}
-          <div class="row g-3 align-items-end mb-3">
-            <div class="col-md-5">{{ subform.image.label_tag }} {{ subform.image }}</div>
-            <div class="col-md-5">{{ subform.caption.label_tag }} {{ subform.caption }}</div>
-            <div class="col-md-2">
-              {% if subform.instance.pk %}
-                {{ subform.DELETE }} <label>Delete</label>
-              {% endif %}
-            </div>
+    <hr class="my-4">
+
+    <h4>Images</h4>
+    {{ image_formset.management_form }}
+    <div class="row g-3">
+      {% for subform in image_formset.forms %}
+        <div class="col-md-4 border p-3 rounded">
+          {{ subform.non_field_errors }}
+          <div class="mb-2">
+            {{ subform.image.label_tag }}<br>
+            {{ subform.image }}
+            {% if subform.image.errors %}
+              <div class="text-danger small">{{ subform.image.errors|join:", " }}</div>
+            {% endif %}
           </div>
-        {% endfor %}
-      </div>
-      <button type="button" class="btn btn-outline-secondary" onclick="addForm('images')">+ Add Image</button>
-    </div>
-
-    <div class="card p-4 mb-4">
-      <h5>Features</h5>
-      {{ feature_formset.management_form }}
-      <div id="features-formset">
-        {% for subform in feature_formset.forms %}
-          <div class="row g-3 align-items-end mb-3">
-            <div class="col-md-10">{{ subform.feature.label_tag }} {{ subform.feature }}</div>
-            <div class="col-md-2">
-              {% if subform.instance.pk %}
-                {{ subform.DELETE }} <label>Delete</label>
-              {% endif %}
-            </div>
+          <div class="mb-2">
+            {{ subform.caption.label_tag }}<br>
+            {{ subform.caption }}
+            {% if subform.caption.errors %}
+              <div class="text-danger small">{{ subform.caption.errors|join:", " }}</div>
+            {% endif %}
           </div>
-        {% endfor %}
-      </div>
-      <button type="button" class="btn btn-outline-secondary" onclick="addForm('features')">+ Add Feature</button>
+          {% if subform.DELETE %}
+            <div class="form-check">
+              {{ subform.DELETE }} {{ subform.DELETE.label_tag }}
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
     </div>
 
-    <button type="submit" class="btn btn-primary">Save Car</button>
+    <hr class="my-4">
+
+    <h4>Features</h4>
+    {{ feature_formset.management_form }}
+    <div class="row g-3">
+      {% for subform in feature_formset.forms %}
+        <div class="col-md-4">
+          {{ subform.non_field_errors }}
+          <div class="mb-2">
+            {{ subform.feature.label_tag }}<br>
+            {{ subform.feature }}
+            {% if subform.feature.errors %}
+              <div class="text-danger small">{{ subform.feature.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+          {% if subform.DELETE %}
+            <div class="form-check">
+              {{ subform.DELETE }} {{ subform.DELETE.label_tag }}
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="mt-4">
+      <button type="submit" class="btn btn-primary">Create Car</button>
+      <a href="{% url 'carPartner:getCars' %}" class="btn btn-secondary ms-2">Cancel</a>
+    </div>
   </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js"></script>
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/css/select2.min.css" rel="stylesheet"/>
+{% block extra_js %}
 <script>
-  // Initialize select2 on dynamic selects
-  function initSelect2() {
-    document.querySelectorAll('.select2').forEach(el => {
-      $(el).select2({ width: '100%' });
+  // Initialize Select2 on all the select2 widgets
+  document.addEventListener("DOMContentLoaded", function() {
+    const selects = document.querySelectorAll('.select2');
+    selects.forEach(el => {
+      if (window.jQuery && el.select2) {
+        $(el).select2({ width: '100%' });
+      }
     });
-  }
-  document.addEventListener('DOMContentLoaded', initSelect2);
-
-  // Generic formset adder
-  function addForm(prefix) {
-    const total = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
-    let count = parseInt(total.value);
-    const emptyRow = document.getElementById(`${prefix}-empty-form`).innerHTML.replace(/__prefix__/g, count);
-    document.getElementById(`${prefix}-formset`).insertAdjacentHTML('beforeend', emptyRow);
-    total.value = count + 1;
-    initSelect2();
-  }
+  });
 </script>
-
-<!-- Hidden empty templates -->
-<div id="images-empty-form" style="display:none;">
-  {{ image_formset.empty_form.as_p|safe }}
-</div>
-<div id="features-empty-form" style="display:none;">
-  {{ feature_formset.empty_form.as_p|safe }}
-</div>
+{% endblock %}
 {% endblock %}
