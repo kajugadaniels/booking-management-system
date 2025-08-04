@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout
 from partner.decorators import partner_required
+from partner.models import Partner as PartnerUser
 from django.core.exceptions import PermissionDenied
 
 def getRegister(request):
