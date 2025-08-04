@@ -1,0 +1,93 @@
+{% extends 'layouts/partners.html' %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Your Cars</h3>
+    <a href="{% url 'carPartner:addCar' %}" class="btn btn-primary">
+      <i class="fa fa-plus me-1"></i> Add New Car
+    </a>
+  </div>
+
+  <table class="table table-hover table-striped">
+    <thead class="table-light">
+      <tr>
+        <th>Name</th>
+        <th>Brand</th>
+        <th>Type</th>
+        <th>Price/Day</th>
+        <th>Status</th>
+        <th class="text-end">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for car in page_obj %}
+        <tr>
+          <td>{{ car.name }}</td>
+          <td>{{ car.car_brand.name }}</td>
+          <td>{{ car.car_type.name }}</td>
+          <td>{{ car.price_per_day }}</td>
+          <td>
+            {% if car.is_available %}
+              <span class="badge bg-success">Available</span>
+            {% else %}
+              <span class="badge bg-secondary">Unavailable</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{% url 'carPartner:editCar' car.id %}" class="btn btn-sm btn-outline-secondary me-1">
+              Edit
+            </a>
+            <a
+                href="{% url 'carPartner:deleteCar' car.id %}"
+                class="btn btn-sm btn-outline-danger"
+                onclick="return confirm('⚠️ Are you sure you want to delete “{{ car.name }}”? This action cannot be undone.');"
+            >
+                Delete
+            </a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="6" class="text-center py-4">
+            You haven’t added any cars yet. <a href="{% url 'carPartner:addCar' %}">Create one now.</a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {# Pagination controls #}
+  {% if page_obj.has_other_pages %}
+    <nav aria-label="Cars pagination">
+      <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Previous">
+              &laquo;
+            </a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+          <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+            <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+          </li>
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Next">
+              &raquo;
+            </a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

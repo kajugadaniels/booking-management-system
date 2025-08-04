@@ -1,0 +1,98 @@
+{% extends 'layouts/partners.html' %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+  <h3>Car Bookings</h3>
+
+  <form method="get" class="row g-3 mb-3">
+    <div class="col-auto">
+      <select name="status" class="form-select">
+        <option value="">All statuses</option>
+        {% for code,label in status_choices %}
+          <option value="{{ code }}" {% if code == current_status %}selected{% endif %}>
+            {{ label }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <button type="submit" class="btn btn-primary">Filter</button>
+    </div>
+  </form>
+
+  <table class="table table-striped">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Car</th>
+        <th>Customer</th>
+        <th>Pickup ↔ Dropoff</th>
+        <th>Total Price</th>
+        <th>Status</th>
+        <th>Booked At</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for booking in page_obj %}
+        <tr>
+          <td>{{ forloop.counter0|add:page_obj.start_index }}</td>
+          <td>{{ booking.car.name }}</td>
+          <td>{{ booking.user.name }}</td>
+          <td>
+            {{ booking.pickup_date }} &rarr; {{ booking.dropoff_date }}
+          </td>
+          <td>${{ booking.total_price }}</td>
+          <td>
+            <span class="badge 
+              {% if booking.status == 'pending' %}bg-secondary
+              {% elif booking.status == 'confirmed' %}bg-success
+              {% elif booking.status == 'cancelled' %}bg-danger
+              {% else %}bg-info{% endif %}">
+              {{ booking.get_status_display }}
+            </span>
+          </td>
+          <td>{{ booking.created_at|date:"Y-m-d H:i" }}</td>
+          <td>
+            <a href="{% url 'carPartner:bookingDetail' booking.id %}"
+               class="btn btn-sm btn-outline-primary">Details</a>
+            <a href="{% url 'carPartner:bookingApprove' booking.id %}"
+               class="btn btn-sm btn-outline-success">Approve</a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="7" class="text-center">No bookings found.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {# Pagination controls #}
+  <nav>
+    <ul class="pagination">
+      {% if page_obj.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?{% if current_status %}status={{ current_status }}&{% endif %}page={{ page_obj.previous_page_number }}">« Prev</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">« Prev</span></li>
+      {% endif %}
+
+      {% for num in page_obj.paginator.page_range %}
+        <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+          <a class="page-link" href="?{% if current_status %}status={{ current_status }}&{% endif %}page={{ num }}">{{ num }}</a>
+        </li>
+      {% endfor %}
+
+      {% if page_obj.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?{% if current_status %}status={{ current_status }}&{% endif %}page={{ page_obj.next_page_number }}">Next »</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">Next »</span></li>
+      {% endif %}
+    </ul>
+  </nav>
+</div>
+{% endblock %}

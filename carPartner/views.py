@@ -1,9 +1,185 @@
 from partner.models import *
+from payment.models import *
+from carPartner.forms import *
 from django.contrib import messages
-from django.contrib.auth import logout
-from django.shortcuts import render, redirect
+from django.core.paginator import Paginator
 from partner.decorators import car_owner_required
+from django.shortcuts import render, redirect, get_object_or_404
 
 @car_owner_required
 def dashboard(request):
     return render(request, 'partners/pages/car/dashboard.html')
+
+@car_owner_required
+def getCars(request):
+    """
+    List all cars belonging to the logged-in Car Owner partner,
+    with pagination.
+    """
+    qs = Car.objects.filter(partner=request.user).order_by('-created_at')
+    paginator = Paginator(qs, 10)  # Show 10 cars per page
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+    }
+
+    return render(request, 'partners/pages/car/cars/index.html', context)
+
+@car_owner_required
+def addCar(request):
+    """
+    Create a new Car, auto-assigning the logged-in Partner,
+    plus dynamic images & features via inline formsets.
+    """
+    if request.method == 'POST':
+        form = CarForm(request.POST, request.FILES)
+        # assign partner so Model.clean() won't see None
+        form.instance.partner = request.user
+
+        img_fs = CarImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
+        feat_fs = CarFeatureFormSet(request.POST, instance=form.instance, prefix='features')
+
+        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
+            car = form.save()  # partner already set
+            img_fs.instance = car
+            img_fs.save()
+            feat_fs.instance = car
+            feat_fs.save()
+
+            messages.success(request, "Car created successfully!")
+            return redirect('carPartner:getCars')
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = CarForm()
+        img_fs = CarImageFormSet(prefix='images')
+        feat_fs = CarFeatureFormSet(prefix='features')
+
+    context = {
+        'form': form,
+        'image_formset': img_fs,
+        'feature_formset': feat_fs,
+    }
+
+    return render(request, 'partners/pages/car/cars/create.html', context)
+
+@car_owner_required
+def editCar(request):
+    return render(request, 'partners/pages/car/cars/edit.html')
+
+@car_owner_required
+def deleteCar(request, car_id):
+    """
+    Delete a Car belonging to the logged-in partner.
+    """
+    # Ensure the car exists and belongs to this partner
+    car = get_object_or_404(Car, pk=car_id, partner=request.user)
+
+    car_name = car.name
+    car.delete()
+    messages.success(request, f'Car "{car_name}" was deleted successfully.')
+
+    return redirect('carPartner:getCars')
+
+
+@car_owner_required
+def getBookings(request):
+    """
+    List all bookings for cars owned by the logged-in partner.
+    Supports optional status filtering and pagination.
+    """
+    partner = request.user
+
+    # Base queryset: bookings for partner’s cars
+    qs = CarBooking.objects.filter(car__partner=partner) \
+                           .select_related('car', 'user') \
+                           .order_by('-created_at')
+
+    # Optional status filter
+    status = request.GET.get('status', '')
+    if status:
+        qs = qs.filter(status=status)
+
+    # Pagination (10 bookings per page)
+    paginator = Paginator(qs, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+        'status_choices': CarBooking.STATUS_CHOICES,
+        'current_status': status,
+    }
+
+    return render(request, 'partners/pages/car/bookings/index.html', context)
+
+@car_owner_required
+def bookingDetail(request, booking_id):
+    """
+    Show full details of a single booking.
+    """
+    booking = get_object_or_404(
+        CarBooking.objects.select_related('car', 'user'),
+        pk=booking_id,
+        car__partner=request.user
+    )
+
+    context = {
+        'booking': booking,
+    }
+
+    return render(request, 'partners/pages/car/bookings/show.html', context)
+
+@car_owner_required
+def bookingApprove(request, booking_id):
+    """
+    Allow partner to change booking status.
+    GET: show form; POST: update status and redirect back.
+    """
+    booking = get_object_or_404(
+        CarBooking,
+        pk=booking_id,
+        car__partner=request.user
+    )
+
+    if request.method == 'POST':
+        new_status = request.POST.get('status')
+        if new_status in dict(CarBooking.STATUS_CHOICES):
+            booking.status = new_status
+            booking.save(update_fields=['status'])
+            messages.success(request, "Booking status updated successfully.")
+            return redirect('carPartner:getBookings')
+        else:
+            messages.error(request, "Invalid status selected.")
+
+    context = {
+        'booking': booking,
+        'status_choices': CarBooking.STATUS_CHOICES,
+    }
+
+    return render(request, 'partners/pages/car/bookings/approve.html', context)
+
+@car_owner_required
+def getPayments(request):
+    """
+    List all payments for car bookings of the logged-in partner.
+    """
+    # Fetch payments whose booking.car.partner == request.user
+    payments_qs = (
+        CarPayment.objects
+        .select_related('booking__car', 'booking__user')
+        .filter(booking__car__partner=request.user)
+        .order_by('-created_at')
+    )
+
+    paginator = Paginator(payments_qs, 10)  # 10 payments per page
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+    }
+
+    return render(request, 'partners/pages/car/payments/index.html', context)

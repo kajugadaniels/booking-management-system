@@ -1,0 +1,24 @@
+{% extends 'layouts/partners.html' %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+  <h3>Booking Details</h3>
+
+  <dl class="row">
+    <dt class="col-sm-3">Car</dt><dd class="col-sm-9">{{ booking.car.name }}</dd>
+    <dt class="col-sm-3">Customer</dt><dd class="col-sm-9">{{ booking.user.name }} ({{ booking.user.email }})</dd>
+    <dt class="col-sm-3">Pickup Location</dt><dd class="col-sm-9">{{ booking.pickup_location }}</dd>
+    <dt class="col-sm-3">Dropoff Location</dt><dd class="col-sm-9">{{ booking.dropoff_location }}</dd>
+    <dt class="col-sm-3">Dates</dt>
+    <dd class="col-sm-9">{{ booking.pickup_date }} → {{ booking.dropoff_date }}</dd>
+    <dt class="col-sm-3">Guests</dt><dd class="col-sm-9">{{ booking.guests }}</dd>
+    <dt class="col-sm-3">Total Price</dt><dd class="col-sm-9">${{ booking.total_price }}</dd>
+    <dt class="col-sm-3">Status</dt><dd class="col-sm-9">{{ booking.get_status_display }}</dd>
+    <dt class="col-sm-3">Booked At</dt><dd class="col-sm-9">{{ booking.created_at|date:"Y-m-d H:i" }}</dd>
+    <dt class="col-sm-3">Special Requests</dt>
+    <dd class="col-sm-9">{{ booking.special_requests|default:"None" }}</dd>
+  </dl>
+
+  <a href="{% url 'carPartner:getBookings' %}" class="btn btn-secondary">← Back to List</a>
+</div>
+{% endblock %}
