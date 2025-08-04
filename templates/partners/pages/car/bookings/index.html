@@ -30,6 +30,7 @@
         <th>Total Price</th>
         <th>Status</th>
         <th>Booked At</th>
+        <th>Action</th>
       </tr>
     </thead>
     <tbody>
@@ -52,6 +53,12 @@
             </span>
           </td>
           <td>{{ booking.created_at|date:"Y-m-d H:i" }}</td>
+          <td>
+            <a href="{% url 'carPartner:bookingDetail' booking.id %}"
+               class="btn btn-sm btn-outline-primary">Details</a>
+            <a href="{% url 'carPartner:bookingApprove' booking.id %}"
+               class="btn btn-sm btn-outline-success">Approve</a>
+          </td>
         </tr>
       {% empty %}
         <tr>
