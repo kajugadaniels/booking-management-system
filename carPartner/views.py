@@ -7,3 +7,7 @@ from partner.decorators import car_owner_required
 @car_owner_required
 def dashboard(request):
     return render(request, 'partners/pages/car/dashboard.html')
+
+@car_owner_required
+def getCars(request):
+    return render(request, 'partners/pages/car/cars/index.html')

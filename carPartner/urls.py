@@ -7,4 +7,6 @@ app_name = 'carPartner'
 
 urlpatterns = [
     path('dashboard/', dashboard, name="dashboard"),
+
+    path('cars/', getCars, name="getCars"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
