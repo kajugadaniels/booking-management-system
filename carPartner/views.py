@@ -28,72 +28,56 @@ def getCars(request):
 
 @car_owner_required
 def addCar(request):
-    """
-    Create a new Car, auto-assigning the logged-in Partner,
-    plus dynamic images & features via inline formsets.
-    """
     if request.method == 'POST':
-        form = CarForm(request.POST, request.FILES)
-        # assign partner so Model.clean() won't see None
-        form.instance.partner = request.user
-
-        img_fs = CarImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
-        feat_fs = CarFeatureFormSet(request.POST, instance=form.instance, prefix='features')
-
-        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
-            car = form.save()  # partner already set
-            img_fs.instance = car
-            img_fs.save()
-            feat_fs.instance = car
-            feat_fs.save()
-
-            messages.success(request, "Car created successfully!")
+        form    = CarCreateForm(request.POST, request.FILES, user=request.user)
+        imgs_fs = CarImageFormSet(request.POST, request.FILES, prefix='images')
+        feats_fs= CarFeatureFormSet(request.POST, prefix='features')
+        if form.is_valid() and imgs_fs.is_valid() and feats_fs.is_valid():
+            car = form.save()
+            imgs_fs.instance = car
+            imgs_fs.save()
+            feats_fs.instance = car
+            feats_fs.save()
+            messages.success(request, "Car added successfully.")
             return redirect('carPartner:getCars')
-        else:
-            messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Please fix the errors below.")
     else:
-        form = CarForm()
-        img_fs = CarImageFormSet(prefix='images')
-        feat_fs = CarFeatureFormSet(prefix='features')
+        form     = CarCreateForm(user=request.user)
+        imgs_fs  = CarImageFormSet(prefix='images')
+        feats_fs = CarFeatureFormSet(prefix='features')
 
     context = {
         'form': form,
-        'image_formset': img_fs,
-        'feature_formset': feat_fs,
+        'img_fs': imgs_fs,
+        'feat_fs': feats_fs
     }
 
     return render(request, 'partners/pages/car/cars/create.html', context)
 
 @car_owner_required
 def editCar(request, car_id):
-    """
-    Edit an existing Car belonging to the logged-in Car Owner.
-    """
     car = get_object_or_404(Car, id=car_id, partner=request.user)
-
     if request.method == 'POST':
-        form     = CarForm(request.POST, request.FILES, instance=car)
-        img_fs   = CarImageFormSet(request.POST, request.FILES, instance=car, prefix='images')
-        feat_fs  = CarFeatureFormSet(request.POST, instance=car, prefix='features')
-
-        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
+        form    = CarUpdateForm(request.POST, request.FILES, instance=car)
+        imgs_fs = CarImageFormSet(request.POST, request.FILES, instance=car, prefix='images')
+        feats_fs= CarFeatureFormSet(request.POST, instance=car, prefix='features')
+        if form.is_valid() and imgs_fs.is_valid() and feats_fs.is_valid():
             form.save()
-            img_fs.save()
-            feat_fs.save()
+            imgs_fs.save()
+            feats_fs.save()
             messages.success(request, "Car updated successfully.")
             return redirect('carPartner:getCars')
-        else:
-            messages.error(request, "Please fix the errors below.")
+        messages.error(request, "Please fix the errors below.")
     else:
-        form     = CarForm(instance=car)
-        img_fs   = CarImageFormSet(instance=car, prefix='images')
-        feat_fs  = CarFeatureFormSet(instance=car, prefix='features')
+        form     = CarUpdateForm(instance=car)
+        imgs_fs  = CarImageFormSet(instance=car, prefix='images')
+        feats_fs = CarFeatureFormSet(instance=car, prefix='features')
 
     context = {
         'form': form,
-        'img_fs': img_fs,
-        'feat_fs': feat_fs,
-        'car': car,
+        'img_fs': imgs_fs,
+        'feat_fs': feats_fs,
+        'car': car
     }
 
     return render(request, 'partners/pages/car/cars/edit.html', context)
