@@ -1,95 +1,9 @@
-{# partners/pages/car/cars/edit.html #}
 {% extends 'layouts/partners.html' %}
 
 {% block content %}
-<div class="container-fluid mt-4">
-  <h3>Edit Car: {{ car.name }}</h3>
 
-  {# Global messages #}
-  {% if messages %}
-    {% for message in messages %}
-      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-      </div>
-    {% endfor %}
-  {% endif %}
-
-  <form method="post" enctype="multipart/form-data" novalidate>
-    {% csrf_token %}
-    <div class="row g-3">
-      <div class="col-md-6">
-        {{ form.name.label_tag }} {{ form.name }}
-        {% for err in form.name.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
-      </div>
-      <div class="col-md-6">
-        {{ form.price_per_day.label_tag }} {{ form.price_per_day }}
-        {% for err in form.price_per_day.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
-      </div>
-      <div class="col-md-4">
-        {{ form.car_brand.label_tag }} {{ form.car_brand }}
-        {% for err in form.car_brand.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
-      </div>
-      <div class="col-md-4">
-        {{ form.car_type.label_tag }} {{ form.car_type }}
-        {% for err in form.car_type.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
-      </div>
-      <div class="col-md-4">
-        {{ form.condition.label_tag }} {{ form.condition }}
-        {% for err in form.condition.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
-      </div>
-      <!-- add the rest of basic fields similarly... -->
-      <div class="col-12">
-        {{ form.description.label_tag }} {{ form.description }}
-        {% for err in form.description.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
-      </div>
+    <div class="container-fluid">
+        Edit Car
     </div>
 
-    <hr class="my-4">
-
-    <h5>Images</h5>
-    {{ img_fs.management_form }}
-    <div class="row gy-3">
-      {% for subform in img_fs %}
-        <div class="col-md-4">
-          {{ subform.image.label_tag }} {{ subform.image }}
-          {{ subform.caption.label_tag }} {{ subform.caption }}
-          {% if subform.instance.pk %}
-            <img src="{{ subform.instance.image.url }}" class="img-fluid mt-1" />
-          {% endif %}
-          {% for err in subform.non_field_errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
-        </div>
-      {% endfor %}
-    </div>
-
-    <hr class="my-4">
-
-    <h5>Features</h5>
-    {{ feat_fs.management_form }}
-    <div class="row">
-      {% for subform in feat_fs %}
-        <div class="col-md-4 mb-3">
-          {{ subform.feature.label_tag }}
-          {{ subform.feature }}
-          {% for err in subform.feature.errors %}<div class="text-danger">{{ err }}</div>{% endfor %}
-        </div>
-      {% endfor %}
-    </div>
-
-    <button type="submit" class="btn btn-success">Save Changes</button>
-    <a href="{% url 'carPartner:getCars' %}" class="btn btn-secondary ms-2">Cancel</a>
-  </form>
-</div>
-
-{# Initialize Select2 for searchable selects #}
-{% block extra_js %}
-  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      document.querySelectorAll('.select2').forEach(function(el){
-        $(el).select2({ width: '100%' });
-      });
-    });
-  </script>
-{% endblock %}
 {% endblock %}
