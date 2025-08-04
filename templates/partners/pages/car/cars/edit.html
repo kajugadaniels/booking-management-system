@@ -1,101 +1,106 @@
 {% extends 'layouts/partners.html' %}
-{% load static %}
 
 {% block content %}
 <div class="container-fluid mt-4">
-  <h2>Edit Car: {{ car.name }}</h2>
+  <h2>Edit Car</h2>
 
-  {# Global messages #}
   {% if messages %}
     {% for message in messages %}
       <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
         {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
       </div>
     {% endfor %}
   {% endif %}
 
-  <form method="POST" enctype="multipart/form-data">
+  <form method="POST" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
-
-    {# Non-field errors for main form #}
-    {% if form.non_field_errors %}
-      <ul class="alert alert-danger">
-        {% for err in form.non_field_errors %}
-          <li>{{ err }}</li>
-        {% endfor %}
-      </ul>
-    {% endif %}
+    {{ form.non_field_errors }}
 
     <div class="row g-3">
       {% for field in form.visible_fields %}
         <div class="col-md-6">
-          <label class="form-label">{{ field.label }}</label>
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field }}
-          {% if field.help_text %}
-            <small class="form-text text-muted">{{ field.help_text }}</small>
-          {% endif %}
           {% if field.errors %}
-            <div class="text-danger">{{ field.errors|first }}</div>
+            <div class="text-danger small">{{ field.errors|join:", " }}</div>
           {% endif %}
         </div>
       {% endfor %}
     </div>
 
-    <hr>
+    <hr class="my-4">
 
     <h4>Images</h4>
-    {% if image_formset.non_form_errors %}
-      <div class="alert alert-danger">
-        {{ image_formset.non_form_errors }}
-      </div>
-    {% endif %}
-    <div class="row">
+    {{ image_formset.management_form }}
+    <div class="row g-3">
       {% for subform in image_formset.forms %}
-        <div class="col-md-4 mb-3 border p-3 rounded">
+        <div class="col-md-4 border p-3 rounded">
+          {{ subform.non_field_errors }}
+          <div class="mb-2">
+            {{ subform.image.label_tag }}<br>
+            {{ subform.image }}
+            {% if subform.image.errors %}
+              <div class="text-danger small">{{ subform.image.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+          <div class="mb-2">
+            {{ subform.caption.label_tag }}<br>
+            {{ subform.caption }}
+            {% if subform.caption.errors %}
+              <div class="text-danger small">{{ subform.caption.errors|join:", " }}</div>
+            {% endif %}
+          </div>
           {% if subform.instance.pk %}
-            <img src="{{ subform.instance.image.url }}" class="img-fluid mb-2" alt="">
+            <div class="form-check">
+              {{ subform.DELETE }} {{ subform.DELETE.label_tag }}
+            </div>
           {% endif %}
-          {{ subform.image.label_tag }}
-          {{ subform.image }}
-          {% if subform.errors.image %}
-            <div class="text-danger">{{ subform.errors.image|first }}</div>
-          {% endif %}
-
-          {{ subform.caption.label_tag }}
-          {{ subform.caption }}
-          {% if subform.errors.caption %}
-            <div class="text-danger">{{ subform.errors.caption|first }}</div>
-          {% endif %}
-
-          {{ subform.DELETE }} <label>Remove</label>
         </div>
       {% endfor %}
     </div>
 
-    <hr>
+    <hr class="my-4">
 
     <h4>Features</h4>
-    {% if feature_formset.non_form_errors %}
-      <div class="alert alert-danger">
-        {{ feature_formset.non_form_errors }}
-      </div>
-    {% endif %}
-    <div class="row">
+    {{ feature_formset.management_form }}
+    <div class="row g-3">
       {% for subform in feature_formset.forms %}
-        <div class="col-md-4 mb-3">
-          {{ subform.feature.label_tag }}
-          {{ subform.feature }}
-          {% if subform.errors.feature %}
-            <div class="text-danger">{{ subform.errors.feature|first }}</div>
+        <div class="col-md-4">
+          {{ subform.non_field_errors }}
+          <div class="mb-2">
+            {{ subform.feature.label_tag }}<br>
+            {{ subform.feature }}
+            {% if subform.feature.errors %}
+              <div class="text-danger small">{{ subform.feature.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+          {% if subform.instance.pk %}
+            <div class="form-check">
+              {{ subform.DELETE }} {{ subform.DELETE.label_tag }}
+            </div>
           {% endif %}
-          {{ subform.DELETE }} <label>Remove</label>
         </div>
       {% endfor %}
     </div>
 
-    <button type="submit" class="btn btn-primary">Save Changes</button>
-    <a href="{% url 'carPartner:getCars' %}" class="btn btn-secondary ms-2">Cancel</a>
+    <div class="mt-4">
+      <button type="submit" class="btn btn-success">Save Changes</button>
+      <a href="{% url 'carPartner:getCars' %}" class="btn btn-secondary ms-2">Back to List</a>
+    </div>
   </form>
 </div>
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    const selects = document.querySelectorAll('.select2');
+    selects.forEach(el => {
+      if (window.jQuery && el.select2) {
+        $(el).select2({ width: '100%' });
+      }
+    });
+  });
+</script>
+{% endblock %}
 {% endblock %}
