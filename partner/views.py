@@ -82,9 +82,8 @@ def getLogin(request):
 
 @partner_required
 def logoutUser(request):
-    """
-    Log the partner out and toastr-notify.
-    """
+    user_email = getattr(request.user, 'email', 'unknown')
+    logger.info("Logout initiated by Partner: %s", user_email)
     logout(request)
     messages.success(request, "You have been logged out successfully.")
     return redirect('partners:getLogin')
