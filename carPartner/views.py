@@ -82,9 +82,37 @@ def deleteCar(request, car_id):
 
     return redirect('carPartner:getCars')
 
+
 @car_owner_required
 def getBookings(request):
-    return render(request, 'partners/pages/car/bookings/index.html')
+    """
+    List all bookings for cars owned by the logged-in partner.
+    Supports optional status filtering and pagination.
+    """
+    partner = request.user
+
+    # Base queryset: bookings for partner’s cars
+    qs = CarBooking.objects.filter(car__partner=partner) \
+                           .select_related('car', 'user') \
+                           .order_by('-created_at')
+
+    # Optional status filter
+    status = request.GET.get('status', '')
+    if status:
+        qs = qs.filter(status=status)
+
+    # Pagination (10 bookings per page)
+    paginator = Paginator(qs, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+        'status_choices': CarBooking.STATUS_CHOICES,
+        'current_status': status,
+    }
+
+    return render(request, 'partners/pages/car/bookings/index.html', context)
 
 @car_owner_required
 def bookingApprove(request):
