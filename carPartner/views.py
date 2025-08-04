@@ -1,7 +1,7 @@
 from partner.models import *
 from carPartner.forms import *
 from django.contrib import messages
-from django.contrib.auth import logout
+from django.core.paginator import Paginator
 from django.shortcuts import render, redirect
 from partner.decorators import car_owner_required
 
@@ -11,7 +11,18 @@ def dashboard(request):
 
 @car_owner_required
 def getCars(request):
-    return render(request, 'partners/pages/car/cars/index.html')
+    """
+    List all cars belonging to the logged-in Car Owner partner,
+    with pagination.
+    """
+    qs = Car.objects.filter(partner=request.user).order_by('-created_at')
+    paginator = Paginator(qs, 10)  # Show 10 cars per page
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    return render(request, 'partners/pages/car/cars/index.html', {
+        'page_obj': page_obj,
+    })
 
 @car_owner_required
 def addCar(request):
