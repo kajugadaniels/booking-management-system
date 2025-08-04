@@ -4,6 +4,7 @@ from django.forms import inlineformset_factory
 class CarForm(forms.ModelForm):
     class Meta:
         model = Car
+        exclude = ['partner', 'created_at']
         fields = [
             'name', 'car_brand', 'car_type', 'condition', 'fuel_type', 'doors', 'year',
             'transmission', 'color', 'body', 'engine_capacity', 'mileage',
