@@ -52,7 +52,8 @@ def getLogin(request):
             # Fallback if somehow no role matched
             return redirect('base:home')
         else:
-            messages.error(request, "Login failed. Please check your credentials.")
+            print("🔴 Partner login form errors:", form.errors.as_json())
+            messages.error(request, "Login failed. Check the console for details.")
     else:
         form = PartnerLoginForm()
 
