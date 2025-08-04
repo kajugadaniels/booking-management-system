@@ -15,3 +15,7 @@ def getCars(request):
 @car_owner_required
 def addCar(request):
     return render(request, 'partners/pages/car/cars/create.html')
+
+@car_owner_required
+def editCar(request):
+    return render(request, 'partners/pages/car/cars/edit.html')

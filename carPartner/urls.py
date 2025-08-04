@@ -10,4 +10,5 @@ urlpatterns = [
 
     path('cars/', getCars, name="getCars"),
     path('car/add/', addCar, name="addCar"),
+    path('car/1/edit/', editCar, name="editCar"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
