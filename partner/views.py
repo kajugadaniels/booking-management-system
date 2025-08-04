@@ -1,3 +1,4 @@
+import logging
 from base.models import *
 from partner.forms import *
 from django.contrib import messages
@@ -6,24 +7,33 @@ from django.contrib.auth import login, logout
 from partner.decorators import partner_required
 from django.core.exceptions import PermissionDenied
 
+logger = logging.getLogger(__name__)
+
 def getRegister(request):
-    """
-    Handle GET & POST for partner signup.
-    On success: toastr success + redirect to login.
-    """
+    logger.debug("Entered getRegister view; method=%s", request.method)
+
     site_settings = Setting.objects.first()
     if request.method == 'POST':
+        logger.debug("Registration POST data: %s", request.POST.dict())
         form = PartnerRegistrationForm(request.POST, request.FILES)
         if form.is_valid():
             partner = form.save(commit=False)
+            logger.info("Creating new Partner: email=%s, role=%s", 
+                        form.cleaned_data['email'], form.cleaned_data['role'])
             partner.set_password(form.cleaned_data['password'])
             partner.save()
             messages.success(request, "Partner account created successfully. Please log in.")
             return redirect('partners:getLogin')
         else:
+            logger.warning("Registration form invalid: %s", form.errors.as_json())
             messages.error(request, "Please correct the errors below.")
+            # Show detailed field errors as info messages
+            for field, errors in form.errors.items():
+                for error in errors:
+                    messages.info(request, f"{field.capitalize()}: {error}")
     else:
         form = PartnerRegistrationForm()
+        logger.debug("Rendering empty registration form")
 
     context = {
         'form': form,
