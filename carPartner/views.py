@@ -20,9 +20,11 @@ def getCars(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    return render(request, 'partners/pages/car/cars/index.html', {
+    context = {
         'page_obj': page_obj,
-    })
+    }
+
+    return render(request, 'partners/pages/car/cars/index.html', context)
 
 @car_owner_required
 def addCar(request):
