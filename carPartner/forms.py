@@ -1,7 +1,8 @@
 from django import forms
-from car.models import *
 from django.forms import inlineformset_factory
-class CarForm(forms.ModelForm):
+from car.models import Car, CarImage, CarFeature
+
+class CarBaseForm(forms.ModelForm):
     class Meta:
         model = Car
         fields = [
@@ -10,9 +11,9 @@ class CarForm(forms.ModelForm):
             'price_per_day', 'description', 'is_available',
         ]
         widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Car name', 'required': True}),
-            'car_brand': forms.Select(attrs={'class': 'form-select select2', 'required': True}),
-            'car_type': forms.Select(attrs={'class': 'form-select select2', 'required': True}),
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Car name'}),
+            'car_brand': forms.Select(attrs={'class': 'form-select select2'}),
+            'car_type': forms.Select(attrs={'class': 'form-select select2'}),
             'condition': forms.Select(attrs={'class': 'form-select'}),
             'fuel_type': forms.Select(attrs={'class': 'form-select'}),
             'doors': forms.Select(attrs={'class': 'form-select'}),
@@ -26,6 +27,28 @@ class CarForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'is_available': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+
+class CarCreateForm(CarBaseForm):
+    """
+    For new cars: automatically assign request.user as partner.
+    """
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def save(self, commit=True):
+        car = super().save(commit=False)
+        car.partner = self.user
+        if commit:
+            car.save()
+            self.save_m2m()
+        return car
+
+class CarUpdateForm(CarBaseForm):
+    """
+    For editing: leaves car.partner unchanged.
+    """
+    pass
 
 class CarImageForm(forms.ModelForm):
     class Meta:
@@ -48,12 +71,12 @@ CarImageFormSet = inlineformset_factory(
     Car, CarImage,
     form=CarImageForm,
     extra=1,
-    can_delete=True
+    can_delete=True,
 )
 
 CarFeatureFormSet = inlineformset_factory(
     Car, CarFeature,
     form=CarFeatureForm,
     extra=1,
-    can_delete=True
+    can_delete=True,
 )
