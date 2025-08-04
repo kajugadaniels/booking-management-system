@@ -16,24 +16,38 @@ def getCars(request):
 @car_owner_required
 def addCar(request):
     """
-    Display & process the 'Add New Car' form.
-    Automatically associates the new Car with request.user.
+    Create a new Car, auto-assigning the logged-in Partner,
+    plus dynamic images & features via inline formsets.
     """
     if request.method == 'POST':
         form = CarForm(request.POST)
-        if form.is_valid():
+        img_fs = CarImageFormSet(request.POST, request.FILES, prefix='images')
+        feat_fs = CarFeatureFormSet(request.POST, prefix='features')
+
+        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
             car = form.save(commit=False)
-            car.partner = request.user
+            car.partner = request.user  # assign the logged-in partner
             car.save()
-            messages.success(request, "Car created successfully.")
+
+            img_fs.instance = car
+            img_fs.save()
+
+            feat_fs.instance = car
+            feat_fs.save()
+
+            messages.success(request, "Car created successfully!")
             return redirect('carPartner:getCars')
         else:
             messages.error(request, "Please correct the errors below.")
     else:
         form = CarForm()
+        img_fs = CarImageFormSet(prefix='images')
+        feat_fs = CarFeatureFormSet(prefix='features')
 
     context = {
-        'form': form
+        'form': form,
+        'image_formset': img_fs,
+        'feature_formset': feat_fs,
     }
 
     return render(request, 'partners/pages/car/cars/create.html', context)
