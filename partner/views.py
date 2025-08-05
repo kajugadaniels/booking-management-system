@@ -78,6 +78,35 @@ def logoutUser(request):
     messages.success(request, "You have been logged out successfully.")
     return redirect('partners:getLogin')
 
+@partner_required
+def editProfile(request):
+    """
+    Allow logged-in partner to update their profile info.
+    """
+    partner = request.user
+
+    if request.method == 'POST':
+        form = PartnerRegistrationForm(request.POST, request.FILES, instance=partner)
+        form.fields.pop('password')
+        form.fields.pop('confirm_password')
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Profile updated successfully.")
+            return redirect('partners:editProfile')
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = PartnerRegistrationForm(instance=partner)
+        form.fields.pop('password')
+        form.fields.pop('confirm_password')
+
+    context = {
+        'form': form
+    }
+
+    return render(request, 'partners/pages/profile/edit.html', context)
+
 def permission_denied_view(request, exception=None):
     """
     Rendered whenever PermissionDenied is raised.
