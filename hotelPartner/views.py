@@ -224,8 +224,43 @@ def showRoom(request, room_id):
     return render(request, 'partners/pages/hotel/rooms/show.html', context)
 
 @hotel_partner_required
-def editRoom(request):
-    return render(request, 'partners/pages/hotel/rooms/edit.html')
+def editRoom(request, room_id):
+    """
+    Allow hotel partners to edit an existing room, including its images and amenities.
+    """
+    room = get_object_or_404(
+        HotelRoom.objects.select_related('hotel'),
+        pk=room_id,
+        hotel__partner=request.user
+    )
+
+    if request.method == 'POST':
+        form = HotelRoomForm(request.POST, instance=room)
+        image_formset = RoomImageFormSet(request.POST, request.FILES, instance=room, prefix='images')
+        amenity_formset = RoomAmenityFormSet(request.POST, instance=room, prefix='amenities')
+
+        if form.is_valid() and image_formset.is_valid() and amenity_formset.is_valid():
+            form.save()
+            image_formset.save()
+            amenity_formset.save()
+
+            messages.success(request, "Room updated successfully.")
+            return redirect('hotelPartner:showRoom', room_id=room.id)
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = HotelRoomForm(instance=room)
+        image_formset = RoomImageFormSet(instance=room, prefix='images')
+        amenity_formset = RoomAmenityFormSet(instance=room, prefix='amenities')
+
+    context = {
+        'form': form,
+        'image_formset': image_formset,
+        'amenity_formset': amenity_formset,
+        'room': room,
+    }
+
+    return render(request, 'partners/pages/hotel/rooms/edit.html', context)
 
 @hotel_partner_required
 def deleteRoom(request):
