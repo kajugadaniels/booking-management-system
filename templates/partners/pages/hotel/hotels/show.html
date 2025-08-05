@@ -1,9 +1,90 @@
 {% extends 'layouts/partners.html' %}
-
 {% block content %}
+<div class="container-fluid mt-4">
+  <h3>{{ hotel.name }} <small>{{ hotel.stars }}★</small></h3>
 
-    <div class="container-fluid">
-        Show Details
+  <!-- Tabs nav -->
+  <ul class="nav nav-tabs mt-3" id="hotelTab" role="tablist">
+    {% for tab,label in [
+      ('info','Info'),('images','Images'),('reviews','Reviews'),('rooms','Rooms')
+    ] %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link {% if forloop.first %}active{% endif %}" 
+              id="tab-{{ tab }}" data-bs-toggle="tab" data-bs-target="#{{ tab }}">
+        {{ label }}
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <div class="tab-content border p-3">
+    <!-- Info -->
+    <div class="tab-pane fade show active" id="info">
+      <p>{{ hotel.description }}</p>
+      <p><strong>Address:</strong> {{ hotel.address }}, {{ hotel.province }}, {{ hotel.district }}</p>
+      <p><strong>Contact:</strong> {{ hotel.phone_number }} | {{ hotel.email }} | <a href="{{ hotel.website }}">{{ hotel.website }}</a></p>
     </div>
 
+    <!-- Images -->
+    <div class="tab-pane fade" id="images">
+      <div class="row">
+        {% for img in hotel.images.all %}
+        <div class="col-md-4 mb-3">
+          <img src="{{ img.image.url }}" class="img-fluid rounded">
+          {% if img.caption %}<small>{{ img.caption }}</small>{% endif %}
+        </div>
+        {% endfor %}
+        {% if not hotel.images.exists %}
+        <p class="text-muted">No images uploaded.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Reviews -->
+    <div class="tab-pane fade" id="reviews">
+      {% for rv in reviews %}
+      <div class="border-bottom py-2">
+        <strong>{{ rv.user.name }}</strong> &mdash; {{ rv.rating }}★<br>
+        <em>{{ rv.title }}</em><br>
+        {{ rv.review }}
+        <span class="text-muted float-end">{{ rv.created_at|date:"Y-m-d" }}</span>
+      </div>
+      {% empty %}
+      <p class="text-muted">No reviews yet.</p>
+      {% endfor %}
+    </div>
+
+    <!-- Rooms -->
+    <div class="tab-pane fade" id="rooms">
+      <table class="table table-sm">
+        <thead><tr><th>Name</th><th>Type</th><th>Price/Night</th><th>Available</th></tr></thead>
+        <tbody>
+          {% for rm in rooms %}
+          <tr>
+            <td>{{ rm.name }}</td>
+            <td>{{ rm.get_room_type_display }}</td>
+            <td>${{ rm.price_per_night }}</td>
+            <td>
+              {% if rm.is_available %}
+                <span class="badge bg-success">Yes</span>
+              {% else %}
+                <span class="badge bg-danger">No</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted">No rooms defined.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <a href="{% url 'hotelPartner:editHotel' hotel.pk %}" class="btn btn-warning mt-3">Edit Hotel</a>
+  <button class="btn btn-danger mt-3"
+          onclick="if(confirm('Delete this hotel permanently?')){window.location='{% url 'hotelPartner:deleteHotel' hotel.pk %}'}">
+    Delete Hotel
+  </button>
+  <a href="{% url 'hotelPartner:getHotels' %}" class="btn btn-secondary mt-3">Back to list</a>
+</div>
 {% endblock %}
