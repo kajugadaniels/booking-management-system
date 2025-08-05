@@ -85,8 +85,14 @@ def editHotel(request, pk):
     return render(request, 'partners/pages/hotel/hotels/edit.html', context)
 
 @hotel_partner_required
-def deleteHotel(request):
-    pass
+def deleteHotel(request, pk):
+    """Delete a hotel after confirmation."""
+    hotel = get_object_or_404(Hotel, pk=pk, partner=request.partner)
+    hotel.delete()
+
+    messages.success(request, "Hotel deleted.")
+
+    return redirect('hotelPartner:getHotels')
 
 @hotel_partner_required
 def getRooms(request):
