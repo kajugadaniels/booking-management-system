@@ -9,4 +9,6 @@ urlpatterns = [
     path('register/', getRegister, name="getRegister"),
     path('login/', getLogin, name="getLogin"),
     path('logout/', logoutUser, name="getLogout"),
+
+    path('profile/edit/', editProfile, name="editProfile"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
