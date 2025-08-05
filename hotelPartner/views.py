@@ -4,8 +4,8 @@ from hotelPartner.forms import *
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.core.paginator import Paginator
-from django.shortcuts import render, redirect
 from partner.decorators import hotel_partner_required
+from django.shortcuts import render, redirect, get_object_or_404
 
 @hotel_partner_required
 def dashboard(request):
@@ -50,12 +50,39 @@ def addHotel(request):
     return render(request, 'partners/pages/hotel/hotels/create.html', context)
 
 @hotel_partner_required
-def showHotel(request):
-    return render(request, 'partners/pages/hotel/hotels/show.html')
+def showHotel(request, pk):
+    """Detail view: hotel info, images, reviews & rooms in tabs."""
+    hotel = get_object_or_404(Hotel, pk=pk, partner=request.partner)
+    reviews = hotel.reviews.select_related('user').order_by('-created_at')
+    rooms   = hotel.rooms.prefetch_related('images').order_by('-created_at')
+
+    context = {
+        'hotel': hotel,
+        'reviews': reviews,
+        'rooms': rooms
+    }
+
+    return render(request, 'partners/pages/hotel/hotels/show.html', context)
 
 @hotel_partner_required
-def editHotel(request):
-    return render(request, 'partners/pages/hotel/hotels/edit.html')
+def editHotel(request, pk):
+    """Edit hotel & its images."""
+    hotel = get_object_or_404(Hotel, pk=pk, partner=request.partner)
+    form = HotelForm(request.POST or None, instance=hotel)
+    formset = HotelImageFormSet(request.POST or None, request.FILES or None, instance=hotel)
+    if request.method=='POST' and form.is_valid() and formset.is_valid():
+        form.save()
+        formset.save()
+        messages.success(request, "Hotel updated successfully.")
+        return redirect('hotelPartner:showHotel', pk=hotel.pk)
+
+    context = {
+        'form': form,
+        'formset': formset,
+        'hotel': hotel
+    }
+
+    return render(request, 'partners/pages/hotel/hotels/edit.html', context)
 
 @hotel_partner_required
 def deleteHotel(request):
