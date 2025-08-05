@@ -2,8 +2,91 @@
 
 {% block content %}
 
-    <div class="container-fluid">
-        Edit Room
+<div class="container my-4">
+  <a href="{% url 'hotelPartner:showRoom' room.id %}" class="btn btn-sm btn-light mb-3">&larr; Back to Room</a>
+
+  <h2>Edit Room: {{ room.name }}</h2>
+
+  <form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <h4>Room Information</h4>
+    {{ form.as_p }}
+
+    <hr>
+    <h4>Room Images</h4>
+    {{ image_formset.management_form }}
+    <div id="image-formset-container">
+      {% for form in image_formset %}
+        <div class="border p-3 mb-2">
+          <div class="row">
+            <div class="col-md-6">
+              {{ form.image.label_tag }} {{ form.image }}
+              {% if form.instance.image %}
+                <img src="{{ form.instance.image.url }}" class="img-fluid mt-2 rounded" style="max-width: 120px;">
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              {{ form.caption.label_tag }} {{ form.caption }}
+              {% if form.DELETE %}
+                <div class="form-check mt-2">
+                  {{ form.DELETE }} <label class="form-check-label">Delete</label>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
     </div>
+    <button type="button" class="btn btn-outline-secondary" id="add-image-form">+ Add Image</button>
+
+    <hr>
+    <h4>Room Amenities</h4>
+    {{ amenity_formset.management_form }}
+    <div id="amenity-formset-container">
+      {% for form in amenity_formset %}
+        <div class="border p-3 mb-2">
+          {{ form.as_p }}
+        </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="btn btn-outline-secondary" id="add-amenity-form">+ Add Amenity</button>
+
+    <hr>
+    <button type="submit" class="btn btn-primary">Update Room</button>
+  </form>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    function setupFormset(buttonId, containerId, prefix) {
+      const addBtn = document.getElementById(buttonId);
+      const container = document.getElementById(containerId);
+      const totalForms = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
+
+      addBtn.addEventListener('click', () => {
+        const index = parseInt(totalForms.value);
+        const originalForm = container.querySelector('.border');
+        const newForm = originalForm.cloneNode(true);
+
+        // Clear inputs
+        newForm.querySelectorAll('input, select, textarea').forEach(el => {
+          if (el.type === 'checkbox') el.checked = false;
+          else el.value = '';
+        });
+
+        // Replace form indexes
+        const regex = new RegExp(`${prefix}-\\d+`, 'g');
+        newForm.innerHTML = newForm.innerHTML.replace(regex, `${prefix}-${index}`);
+
+        container.appendChild(newForm);
+        totalForms.value = index + 1;
+      });
+    }
+
+    setupFormset('add-image-form', 'image-formset-container', 'images');
+    setupFormset('add-amenity-form', 'amenity-formset-container', 'amenities');
+  });
+</script>
 
 {% endblock %}
