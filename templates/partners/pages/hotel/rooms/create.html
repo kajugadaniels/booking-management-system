@@ -4,52 +4,37 @@
 
 <div class="container my-4">
   <a href="{% url 'hotelPartner:getRooms' %}" class="btn btn-sm btn-light mb-3">&larr; Back to Rooms</a>
-
-  <h2>Add Room</h2>
+  <h2>Add New Room</h2>
 
   <form method="POST" enctype="multipart/form-data">
     {% csrf_token %}
 
-    <div class="mb-3">
-      <label for="hotel" class="form-label">Select Hotel</label>
-      <select name="hotel" id="hotel" class="form-select" required>
-        <option value="">-- Select Hotel --</option>
-        {% for hotel in hotels %}
-          <option value="{{ hotel.id }}" {% if hotel.id == selected_hotel.id %}selected{% endif %}>
-            {{ hotel.name }} ({{ hotel.province }}, {{ hotel.district }})
-          </option>
-        {% endfor %}
-      </select>
-    </div>
-
-    <h4>Room Information</h4>
+    <h4>Room Details</h4>
     {{ form.as_p }}
 
     <hr>
-
     <h4>Room Images</h4>
     {{ image_formset.management_form }}
     <div id="image-formset-container">
-      {% for form in image_formset %}
-        <div class="image-form border p-3 mb-2">
-          {{ form.as_p }}
+      {% for image_form in image_formset %}
+        <div class="border p-3 mb-2">
+          {{ image_form.as_p }}
         </div>
       {% endfor %}
     </div>
-    <button type="button" class="btn btn-outline-secondary mb-3" id="add-image-form">+ Add Image</button>
+    <button type="button" class="btn btn-outline-secondary" id="add-image-form">+ Add Image</button>
 
     <hr>
-
     <h4>Room Amenities</h4>
     {{ amenity_formset.management_form }}
     <div id="amenity-formset-container">
-      {% for form in amenity_formset %}
-        <div class="amenity-form border p-3 mb-2">
-          {{ form.as_p }}
+      {% for amenity_form in amenity_formset %}
+        <div class="border p-3 mb-2">
+          {{ amenity_form.as_p }}
         </div>
       {% endfor %}
     </div>
-    <button type="button" class="btn btn-outline-secondary mb-3" id="add-amenity-form">+ Add Amenity</button>
+    <button type="button" class="btn btn-outline-secondary" id="add-amenity-form">+ Add Amenity</button>
 
     <hr>
     <button type="submit" class="btn btn-primary">Save Room</button>
@@ -58,43 +43,24 @@
 
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    // Dynamic Image Formset
-    const imageContainer = document.getElementById('image-formset-container');
-    const addImageBtn = document.getElementById('add-image-form');
-    const imageTotal = document.querySelector('#id_images-TOTAL_FORMS');
+    function setupFormset(buttonId, containerId, prefix) {
+      const addBtn = document.getElementById(buttonId);
+      const container = document.getElementById(containerId);
+      const totalForms = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
 
-    addImageBtn.addEventListener('click', function () {
-      const index = parseInt(imageTotal.value);
-      const newForm = `
-        <div class="image-form border p-3 mb-2">
-          <label>Image:</label>
-          <input type="file" name="images-${index}-image" class="form-control" />
-          <label>Caption:</label>
-          <input type="text" name="images-${index}-caption" class="form-control" />
-        </div>`;
-      imageContainer.insertAdjacentHTML('beforeend', newForm);
-      imageTotal.value = index + 1;
-    });
+      addBtn.addEventListener('click', () => {
+        const index = parseInt(totalForms.value);
+        const newFormHtml = container.querySelector('div').cloneNode(true);
+        const regex = new RegExp(`${prefix}-\\d+`, 'g');
 
-    // Dynamic Amenity Formset
-    const amenityContainer = document.getElementById('amenity-formset-container');
-    const addAmenityBtn = document.getElementById('add-amenity-form');
-    const amenityTotal = document.querySelector('#id_amenities-TOTAL_FORMS');
+        newFormHtml.innerHTML = newFormHtml.innerHTML.replace(regex, `${prefix}-${index}`);
+        container.appendChild(newFormHtml);
+        totalForms.value = index + 1;
+      });
+    }
 
-    addAmenityBtn.addEventListener('click', function () {
-      const index = parseInt(amenityTotal.value);
-      const newForm = `
-        <div class="amenity-form border p-3 mb-2">
-          <label>Amenity:</label>
-          <select name="amenities-${index}-amenity" class="form-select">
-            {% for amenity in form.fields.amenities.queryset %}
-              <option value="{{ amenity.pk }}">{{ amenity.name }}</option>
-            {% endfor %}
-          </select>
-        </div>`;
-      amenityContainer.insertAdjacentHTML('beforeend', newForm);
-      amenityTotal.value = index + 1;
-    });
+    setupFormset('add-image-form', 'image-formset-container', 'images');
+    setupFormset('add-amenity-form', 'amenity-formset-container', 'amenities');
   });
 </script>
 
