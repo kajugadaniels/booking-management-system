@@ -9,4 +9,5 @@ urlpatterns = [
     path('dashboard/', dashboard, name="dashboard"),
 
     path('hotels/', getHotels, name="getHotels"),
+    path('hotel/add/', addHotel, name="addHotel"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

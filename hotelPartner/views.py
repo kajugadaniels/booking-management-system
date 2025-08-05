@@ -11,3 +11,7 @@ def dashboard(request):
 @hotel_partner_required
 def getHotels(request):
     return render(request, 'partners/pages/hotel/hotels/index.html')
+
+@hotel_partner_required
+def addHotel(request):
+    return render(request, 'partners/pages/hotel/hotels/create.html')
