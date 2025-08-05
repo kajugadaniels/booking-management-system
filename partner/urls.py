@@ -11,4 +11,6 @@ urlpatterns = [
     path('logout/', logoutUser, name="getLogout"),
 
     path('profile/edit/', editProfile, name="editProfile"),
+
+    path('profile/change-password/', changePassword, name="changePassword"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
