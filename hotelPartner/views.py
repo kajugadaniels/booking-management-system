@@ -149,7 +149,53 @@ def getRooms(request):
 
 @hotel_partner_required
 def addRoom(request):
-    return render(request, 'partners/pages/hotel/rooms/create.html')
+    """
+    Allow hotel partners to add a new room to their hotel
+    with image uploads and amenity selection.
+    """
+    # Fetch all hotels owned by the current partner
+    hotels = Hotel.objects.filter(partner=request.user)
+
+    if request.method == 'POST':
+        form = HotelRoomForm(request.POST)
+        image_fs = RoomImageFormSet(request.POST, request.FILES, prefix='images')
+        amenity_fs = RoomAmenityFormSet(request.POST, prefix='amenities')
+
+        hotel_id = request.POST.get('hotel')
+        try:
+            selected_hotel = hotels.get(pk=hotel_id)
+        except (Hotel.DoesNotExist, ValueError, TypeError):
+            selected_hotel = None
+
+        if selected_hotel:
+            form.instance.hotel = selected_hotel
+
+        if form.is_valid() and selected_hotel and image_fs.is_valid() and amenity_fs.is_valid():
+            room = form.save()
+            image_fs.instance = room
+            image_fs.save()
+            amenity_fs.instance = room
+            amenity_fs.save()
+
+            messages.success(request, "Room created successfully!")
+            return redirect('hotelPartner:getRooms')
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = HotelRoomForm()
+        image_fs = RoomImageFormSet(prefix='images')
+        amenity_fs = RoomAmenityFormSet(prefix='amenities')
+        selected_hotel = None
+
+    context = {
+        'form': form,
+        'image_formset': image_fs,
+        'amenity_formset': amenity_fs,
+        'hotels': hotels,
+        'selected_hotel': selected_hotel,
+    }
+
+    return render(request, 'partners/pages/hotel/rooms/create.html', context)
 
 @hotel_partner_required
 def showRoom(request):
