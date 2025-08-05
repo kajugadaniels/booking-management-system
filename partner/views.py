@@ -81,15 +81,12 @@ def logoutUser(request):
 @partner_required
 def editProfile(request):
     """
-    Allow logged-in partner to update their profile info.
+    Allow logged-in partner to update their profile info (excluding role).
     """
     partner = request.user
 
     if request.method == 'POST':
-        form = PartnerRegistrationForm(request.POST, request.FILES, instance=partner)
-        form.fields.pop('password')
-        form.fields.pop('confirm_password')
-
+        form = PartnerProfileEditForm(request.POST, request.FILES, instance=partner)
         if form.is_valid():
             form.save()
             messages.success(request, "Profile updated successfully.")
@@ -97,9 +94,7 @@ def editProfile(request):
         else:
             messages.error(request, "Please correct the errors below.")
     else:
-        form = PartnerRegistrationForm(instance=partner)
-        form.fields.pop('password')
-        form.fields.pop('confirm_password')
+        form = PartnerProfileEditForm(instance=partner)
 
     context = {
         'form': form
