@@ -17,5 +17,9 @@ def addHotel(request):
     return render(request, 'partners/pages/hotel/hotels/create.html')
 
 @hotel_partner_required
+def showHotel(request):
+    return render(request, 'partners/pages/hotel/hotels/show.html')
+
+@hotel_partner_required
 def editHotel(request):
     return render(request, 'partners/pages/hotel/hotels/edit.html')
