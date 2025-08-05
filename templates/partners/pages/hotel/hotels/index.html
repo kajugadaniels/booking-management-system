@@ -28,8 +28,9 @@
               <td>{{ hotel.district }}, {{ hotel.province }}</td>
               <td>{{ hotel.created_at|date:"Y-m-d H:i" }}</td>
               <td>
-                <a href="#" class="btn btn-sm btn-outline-info">View</a>
-                <a href="#" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <a href="{% url 'hotelPartner:showHotel' hotel.id %}" class="btn btn-sm btn-outline-info">View</a>
+                <a href="{% url 'hotelPartner:editHotel' hotel.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <a href="{% url 'hotelPartner:deleteHotel' hotel.id %}" class="btn btn-sm btn-outline-danger">Delete</a>
               </td>
             </tr>
           {% endfor %}

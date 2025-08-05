@@ -10,9 +10,9 @@ urlpatterns = [
 
     path('hotels/', getHotels, name="getHotels"),
     path('hotel/add/', addHotel, name="addHotel"),
-    path('hotel/1/', showHotel, name="showHotel"),
-    path('hotel/1/edit/', editHotel, name="editHotel"),
-    path('hotel/1/delete/', deleteHotel, name="deleteHotel"),
+    path('hotel/<int:pk>/', showHotel, name="showHotel"),
+    path('hotel/<int:pk>/edit/', editHotel, name="editHotel"),
+    path('hotel/<int:pk>/delete/', deleteHotel, name="deleteHotel"),
 
     path('rooms/', getRooms, name="getRooms"),
     path('room/add/', addRoom, name="addRoom"),
