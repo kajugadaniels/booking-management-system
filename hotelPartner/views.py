@@ -311,8 +311,22 @@ def getBookings(request):
     return render(request, 'partners/pages/hotel/bookings/index.html', context)
 
 @hotel_partner_required
-def bookingDetail(request):
-    return render(request, 'partners/pages/hotel/bookings/show.html')
+def bookingDetail(request, booking_id):
+    """
+    Show detailed information about a single room booking.
+    Access restricted to the hotel partner who owns the room's hotel.
+    """
+    booking = get_object_or_404(
+        RoomBooking.objects.select_related('room__hotel', 'user'),
+        pk=booking_id,
+        room__hotel__partner=request.user
+    )
+
+    context = {
+        'booking': booking,
+    }
+
+    return render(request, 'partners/pages/hotel/bookings/show.html', context)
 
 @hotel_partner_required
 def bookingApprove(request):
