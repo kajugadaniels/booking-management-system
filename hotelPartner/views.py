@@ -30,7 +30,24 @@ def getHotels(request):
 
 @hotel_partner_required
 def addHotel(request):
-    return render(request, 'partners/pages/hotel/hotels/create.html')
+    """Create a new Hotel with images."""
+    form = HotelForm(request.POST or None)
+    formset = HotelImageFormSet(request.POST or None, request.FILES or None)
+    if request.method=='POST' and form.is_valid() and formset.is_valid():
+        hotel = form.save(commit=False)
+        hotel.partner = request.partner
+        hotel.save()
+        formset.instance = hotel
+        formset.save()
+        messages.success(request, "Hotel created successfully.")
+        return redirect('hotelPartner:showHotel', pk=hotel.pk)
+
+    context = {
+        'form': form,
+        'formset': formset
+    }
+
+    return render(request, 'partners/pages/hotel/hotels/create.html', context)
 
 @hotel_partner_required
 def showHotel(request):
