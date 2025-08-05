@@ -16,7 +16,7 @@ urlpatterns = [
 
     path('rooms/', getRooms, name="getRooms"),
     path('room/add/', addRoom, name="addRoom"),
-    path('room/1/', showRoom, name="showRoom"),
+    path('room/<int:room_id>/', showRoom, name="showRoom"),
     path('room/1/edit/', editRoom, name="editRoom"),
     path('room/1/delete/', deleteRoom, name="deleteRoom"),
 
