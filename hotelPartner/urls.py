@@ -19,4 +19,8 @@ urlpatterns = [
     path('room/1/', showRoom, name="showRoom"),
     path('room/1/edit/', editRoom, name="editRoom"),
     path('room/1/delete/', deleteRoom, name="deleteRoom"),
+
+    path('bookings/', getBookings, name="getBookings"),
+    path('booking/<int:booking_id>/', bookingDetail, name='bookingDetail'),
+    path('booking/<int:booking_id>/approve/', bookingApprove, name='bookingApprove'),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

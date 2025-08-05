@@ -47,3 +47,15 @@ def editRoom(request):
 @hotel_partner_required
 def deleteRoom(request):
     pass
+
+@hotel_partner_required
+def getBookings(request):
+    return render(request, 'partners/pages/hotel/bookings/index.html')
+
+@hotel_partner_required
+def bookingDetail(request):
+    return render(request, 'partners/pages/hotel/bookings/show.html')
+
+@hotel_partner_required
+def bookingApprove(request):
+    return render(request, 'partners/pages/hotel/bookings/approve.html')
