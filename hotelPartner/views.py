@@ -128,7 +128,24 @@ def deleteHotel(request, hotel_id):
 
 @hotel_partner_required
 def getRooms(request):
-    return render(request, 'partners/pages/hotel/rooms/index.html')
+    """
+    Retrieve and paginate all hotel rooms owned by the current partner.
+    """
+    rooms_qs = HotelRoom.objects.filter(hotel__partner=request.user) \
+                                 .select_related('hotel') \
+                                 .prefetch_related('images') \
+                                 .order_by('-created_at')
+
+    paginator = Paginator(rooms_qs, 10)  # Show 10 rooms per page
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+        'total_rooms': rooms_qs.count(),
+    }
+
+    return render(request, 'partners/pages/hotel/rooms/index.html', context)
 
 @hotel_partner_required
 def addRoom(request):
