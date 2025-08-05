@@ -1,5 +1,6 @@
 from hotel.models import *
 from partner.models import *
+from payment.models import *
 from hotelPartner.forms import *
 from django.contrib import messages
 from django.contrib.auth import logout
@@ -360,6 +361,25 @@ def bookingApprove(request, booking_id):
 
     return render(request, 'partners/pages/hotel/bookings/approve.html', context)
 
+
 @hotel_partner_required
 def getPayments(request):
-    return render(request, 'partners/pages/hotel/payments/index.html')
+    """
+    List all payments for room bookings of the logged-in hotel partner.
+    """
+    payments_qs = (
+        RoomPayment.objects
+        .select_related('booking__room__hotel', 'booking__user')
+        .filter(booking__room__hotel__partner=request.user)
+        .order_by('-created_at')
+    )
+
+    paginator = Paginator(payments_qs, 10)  # 10 payments per page
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+    }
+
+    return render(request, 'partners/pages/hotel/payments/index.html', context)
