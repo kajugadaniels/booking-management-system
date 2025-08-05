@@ -2,8 +2,78 @@
 
 {% block content %}
 
-    <div class="container-fluid">
-        Bookings
+<div class="container my-4">
+  <h2>Room Bookings</h2>
+
+  <form method="GET" class="mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label>Status Filter</label>
+        <select name="status" class="form-select" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for val, label in status_choices %}
+            <option value="{{ val }}" {% if current_status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
     </div>
+  </form>
+
+  {% if page_obj %}
+    <div class="table-responsive mt-3">
+      <table class="table table-striped">
+        <thead>
+          <tr>
+            <th>Guest</th>
+            <th>Room</th>
+            <th>Hotel</th>
+            <th>Check-in</th>
+            <th>Check-out</th>
+            <th>Guests</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for booking in page_obj %}
+            <tr>
+              <td>{{ booking.user.name }}</td>
+              <td>{{ booking.room.name }}</td>
+              <td>{{ booking.room.hotel.name }}</td>
+              <td>{{ booking.check_in }}</td>
+              <td>{{ booking.check_out }}</td>
+              <td>{{ booking.guests }}</td>
+              <td>${{ booking.total_price }}</td>
+              <td>
+                <span class="badge bg-secondary">{{ booking.get_status_display }}</span>
+              </td>
+              <td>
+                <a href="{% url 'hotelPartner:bookingDetail' booking.id %}" class="btn btn-sm btn-outline-info">View</a>
+                <a href="{% url 'hotelPartner:bookingApprove' booking.id %}" class="btn btn-sm btn-outline-primary">Approve</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="mt-3">
+      <ul class="pagination">
+        {% if page_obj.has_previous %}
+          <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Previous</a></li>
+        {% endif %}
+        <li class="page-item disabled">
+          <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+          <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Next</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% else %}
+    <p>No bookings found.</p>
+  {% endif %}
+</div>
 
 {% endblock %}
