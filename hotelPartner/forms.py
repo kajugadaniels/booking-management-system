@@ -5,23 +5,38 @@ from django.forms import inlineformset_factory
 class HotelForm(forms.ModelForm):
     class Meta:
         model = Hotel
-        fields = [
-            'name','description','stars','address','map_url',
-            'country','province','district','sector','cell','village',
-            'phone_number','email','website','is_active'
-        ]
+        exclude = ['partner', 'created_at']
         widgets = {
-            'description': forms.Textarea(attrs={'rows':3}),
-            'map_url': forms.URLInput(),
-            'province': forms.Select(attrs={'class':'form-select searchable'}),
-            'stars': forms.Select(attrs={'class':'form-select'}),
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Hotel name'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'stars': forms.Select(attrs={'class': 'form-select'}),
+            'address': forms.TextInput(attrs={'class': 'form-control'}),
+            'map_url': forms.URLInput(attrs={'class': 'form-control'}),
+            'country': forms.TextInput(attrs={'class': 'form-control'}),
+            'province': forms.Select(attrs={'class': 'form-select'}),
+            'district': forms.TextInput(attrs={'class': 'form-control'}),
+            'sector': forms.TextInput(attrs={'class': 'form-control'}),
+            'cell': forms.TextInput(attrs={'class': 'form-control'}),
+            'village': forms.TextInput(attrs={'class': 'form-control'}),
+            'phone_number': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'website': forms.URLInput(attrs={'class': 'form-control'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+class HotelImageForm(forms.ModelForm):
+    class Meta:
+        model = HotelImage
+        fields = ['image', 'caption']
+        widgets = {
+            'image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
+            'caption': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Optional caption'}),
         }
 
 HotelImageFormSet = inlineformset_factory(
-    Hotel, HotelImage,
-    fields=('image','caption'),
-    extra=3, can_delete=True,
-    widgets={
-      'caption': forms.TextInput(attrs={'placeholder':'Optional caption'})
-    }
+    Hotel,
+    HotelImage,
+    form=HotelImageForm,
+    extra=1,
+    can_delete=True
 )
