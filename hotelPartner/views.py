@@ -329,8 +329,36 @@ def bookingDetail(request, booking_id):
     return render(request, 'partners/pages/hotel/bookings/show.html', context)
 
 @hotel_partner_required
-def bookingApprove(request):
-    return render(request, 'partners/pages/hotel/bookings/approve.html')
+def bookingApprove(request, booking_id):
+    """
+    Allow the partner to update the status of a room booking.
+    GET: show form
+    POST: update status
+    """
+    booking = get_object_or_404(
+        RoomBooking,
+        pk=booking_id,
+        room__hotel__partner=request.user
+    )
+
+    if request.method == 'POST':
+        new_status = request.POST.get('status')
+        valid_statuses = dict(RoomBooking.STATUS_CHOICES).keys()
+
+        if new_status in valid_statuses:
+            booking.status = new_status
+            booking.save(update_fields=['status'])
+            messages.success(request, "Booking status updated successfully.")
+            return redirect('hotelPartner:bookingDetail', booking_id=booking.id)
+        else:
+            messages.error(request, "Invalid status selected.")
+
+    context = {
+        'booking': booking,
+        'status_choices': RoomBooking.STATUS_CHOICES,
+    }
+
+    return render(request, 'partners/pages/hotel/bookings/approve.html', context)
 
 @hotel_partner_required
 def getPayments(request):
