@@ -73,9 +73,15 @@
 
 						<ul class="profile-dropdown onhover-show-div">
 							<li>
-								<a href="#">
+								<a href="{% url 'partners:editProfile' %}">
 									<i data-feather="user"></i>
-									<span>Account</span>
+									<span>Profile</span>
+								</a>
+							</li>
+							<li>
+								<a href="{% url 'partners:changePassword' %}">
+									<i data-feather="key"></i>
+									<span>Change Password</span>
 								</a>
 							</li>
 							<li>
