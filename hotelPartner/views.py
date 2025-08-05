@@ -7,3 +7,7 @@ from partner.decorators import hotel_partner_required
 @hotel_partner_required
 def dashboard(request):
     return render(request, 'partners/pages/hotel/dashboard.html')
+
+@hotel_partner_required
+def getHotels(request):
+    return render(request, 'partners/pages/hotel/hotels/index.html')
