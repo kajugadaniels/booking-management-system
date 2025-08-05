@@ -1,34 +1,78 @@
 {% extends 'layouts/partners.html' %}
+
 {% block content %}
-<div class="container-fluid mt-4">
-  <h3>{% if hotel %}Edit{% else %}Add{% endif %} Hotel</h3>
 
-  <form method="post" enctype="multipart/form-data">
+<div class="container my-4">
+  <a href="{% url 'hotelPartner:showHotel' hotel.id %}" class="btn btn-sm btn-light mb-3">&larr; Back to Hotel</a>
+
+  <h2>Edit Hotel: {{ hotel.name }}</h2>
+
+  <form method="POST" enctype="multipart/form-data" class="mt-3">
     {% csrf_token %}
-    {% for field in form %}
-      <div class="mb-3">
-        {{ field.label_tag }} {{ field }}
-        {% if field.errors %}<div class="text-danger">{{ field.errors }}</div>{% endif %}
-      </div>
-    {% endfor %}
 
-    <h5>Images</h5>
-    {{ formset.management_form }}
-    {% for imgf in formset %}
-      <div class="row mb-2">
-        <div class="col-md-4">{{ imgf.image }}</div>
-        <div class="col-md-6">{{ imgf.caption }}</div>
-        <div class="col-md-2">{{ imgf.DELETE }} Delete</div>
-      </div>
-      {% if imgf.non_field_errors %}
-        <div class="text-danger">{{ imgf.non_field_errors }}</div>
-      {% endif %}
-    {% endfor %}
+    <h4>Hotel Information</h4>
+    {{ form.as_p }}
 
-    <button type="submit" class="btn btn-primary">
-      {% if hotel %}Update Hotel{% else %}Create Hotel{% endif %}
-    </button>
-    <a href="{% url 'hotelPartner:getHotels' %}" class="btn btn-secondary">Cancel</a>
+    <hr>
+
+    <h4>Hotel Images</h4>
+    {{ image_formset.management_form }}
+    <div id="image-formset-container">
+      {% for form in image_formset %}
+        <div class="image-form border p-3 mb-2">
+          <div class="row">
+            <div class="col-md-6">
+              {{ form.image.label_tag }} {{ form.image }}
+              {% if form.instance.image %}
+                <img src="{{ form.instance.image.url }}" class="img-fluid mt-2 rounded" style="max-width: 120px;">
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              {{ form.caption.label_tag }} {{ form.caption }}
+              {% if form.DELETE %}
+                <div class="form-check mt-2">
+                  {{ form.DELETE }} <label class="form-check-label">Delete</label>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <button type="button" class="btn btn-outline-secondary" id="add-image-form">+ Add Image</button>
+
+    <hr>
+    <button type="submit" class="btn btn-primary">Update Hotel</button>
   </form>
 </div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const container = document.getElementById('image-formset-container');
+    const addBtn = document.getElementById('add-image-form');
+    const totalForms = document.querySelector('#id_images-TOTAL_FORMS');
+
+    addBtn.addEventListener('click', function () {
+      const index = parseInt(totalForms.value);
+      const newForm = `
+        <div class="image-form border p-3 mb-2">
+          <div class="row">
+            <div class="col-md-6">
+              <label for="id_images-${index}-image">Image:</label>
+              <input type="file" name="images-${index}-image" class="form-control" id="id_images-${index}-image">
+            </div>
+            <div class="col-md-6">
+              <label for="id_images-${index}-caption">Caption:</label>
+              <input type="text" name="images-${index}-caption" class="form-control" id="id_images-${index}-caption">
+            </div>
+          </div>
+        </div>
+      `;
+      container.insertAdjacentHTML('beforeend', newForm);
+      totalForms.value = index + 1;
+    });
+  });
+</script>
+
 {% endblock %}
