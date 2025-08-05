@@ -263,8 +263,22 @@ def editRoom(request, room_id):
     return render(request, 'partners/pages/hotel/rooms/edit.html', context)
 
 @hotel_partner_required
-def deleteRoom(request):
-    pass
+def deleteRoom(request, room_id):
+    """
+    Delete a Room belonging to a hotel owned by the logged-in partner.
+    """
+    room = get_object_or_404(
+        HotelRoom,
+        pk=room_id,
+        hotel__partner=request.user  # Ensure ownership
+    )
+
+    room_name = room.name
+    room.delete()
+
+    messages.success(request, f'Room "{room_name}" was deleted successfully.')
+
+    return redirect('hotelPartner:getRooms')
 
 @hotel_partner_required
 def getBookings(request):
