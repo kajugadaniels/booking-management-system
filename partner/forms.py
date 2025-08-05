@@ -64,3 +64,26 @@ class PartnerLoginForm(forms.Form):
                 raise ValidationError("This account is inactive.")
             cleaned['partner'] = user
         return cleaned
+
+class PartnerChangePasswordForm(forms.Form):
+    current_password = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control'}), label="Current Password")
+    new_password = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control'}), label="New Password", min_length=8)
+    confirm_new_password = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control'}), label="Confirm New Password")
+
+    def __init__(self, *args, **kwargs):
+        self.partner = kwargs.pop('partner', None)
+        super().__init__(*args, **kwargs)
+
+    def clean_current_password(self):
+        current_password = self.cleaned_data.get("current_password")
+        if not self.partner.check_password(current_password):
+            raise forms.ValidationError("Current password is incorrect.")
+        return current_password
+
+    def clean(self):
+        cleaned = super().clean()
+        new = cleaned.get("new_password")
+        confirm = cleaned.get("confirm_new_password")
+        if new != confirm:
+            self.add_error('confirm_new_password', "New passwords do not match.")
+        return cleaned
