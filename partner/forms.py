@@ -65,6 +65,37 @@ class PartnerLoginForm(forms.Form):
             cleaned['partner'] = user
         return cleaned
 
+class PartnerProfileEditForm(forms.ModelForm):
+    """Form to allow partner to update their basic profile (excluding password & role)."""
+
+    class Meta:
+        model = Partner
+        fields = ['name', 'email', 'phone_number', 'logo']
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Name'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Email Address'}),
+            'phone_number': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Phone Number'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        self.partner = kwargs.get('instance', None)
+        super().__init__(*args, **kwargs)
+
+    def clean_email(self):
+        email = self.cleaned_data['email']
+        qs = Partner.objects.filter(email=email).exclude(pk=self.partner.pk)
+        if qs.exists():
+            raise ValidationError("This email is already registered.")
+        return email
+
+    def clean_phone_number(self):
+        phone = self.cleaned_data['phone_number']
+        qs = Partner.objects.filter(phone_number=phone).exclude(pk=self.partner.pk)
+        if qs.exists():
+            raise ValidationError("This phone number is already registered.")
+        return phone
+
+
 class PartnerChangePasswordForm(forms.Form):
     current_password = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control'}), label="Current Password")
     new_password = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control'}), label="New Password", min_length=8)
