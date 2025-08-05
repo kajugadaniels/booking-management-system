@@ -14,7 +14,7 @@ def dashboard(request):
 @hotel_partner_required
 def getHotels(request):
     """List all hotels belonging to this partner, with search & pagination."""
-    qs = Hotel.objects.filter(partner=request.partner).order_by('-created_at')
+    qs = Hotel.objects.filter(partner=request.user).order_by('-created_at')
     q = request.GET.get('q','')
     if q:
         qs = qs.filter(name__icontains=q)
