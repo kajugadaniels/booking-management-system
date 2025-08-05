@@ -6,7 +6,7 @@ from django.contrib.auth import logout
 from django.core.paginator import Paginator
 from partner.decorators import hotel_partner_required
 from django.shortcuts import render, redirect, get_object_or_404
-    
+
 @hotel_partner_required
 def dashboard(request):
     return render(request, 'partners/pages/hotel/dashboard.html')
@@ -82,8 +82,35 @@ def showHotel(request, hotel_id):
     return render(request, 'partners/pages/hotel/hotels/show.html', context)
 
 @hotel_partner_required
-def editHotel(request):
-    return render(request, 'partners/pages/hotel/hotels/edit.html')
+def editHotel(request, hotel_id):
+    """
+    Allow hotel partners to edit hotel details and manage hotel images.
+    """
+    hotel = get_object_or_404(Hotel, pk=hotel_id, partner=request.user)
+
+    if request.method == 'POST':
+        form = HotelForm(request.POST, instance=hotel)
+        formset = HotelImageFormSet(request.POST, request.FILES, instance=hotel, prefix='images')
+
+        if form.is_valid() and formset.is_valid():
+            form.save()
+            formset.save()
+
+            messages.success(request, "Hotel updated successfully.")
+            return redirect('hotelPartner:showHotel', hotel_id=hotel.id)
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = HotelForm(instance=hotel)
+        formset = HotelImageFormSet(instance=hotel, prefix='images')
+
+    context = {
+        'form': form,
+        'image_formset': formset,
+        'hotel': hotel,
+    }
+
+    return render(request, 'partners/pages/hotel/hotels/edit.html', context)
 
 @hotel_partner_required
 def deleteHotel(request):
