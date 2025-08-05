@@ -200,8 +200,28 @@ def addRoom(request):
     return render(request, 'partners/pages/hotel/rooms/create.html', context)
 
 @hotel_partner_required
-def showRoom(request):
-    return render(request, 'partners/pages/hotel/rooms/show.html')
+def showRoom(request, room_id):
+    """
+    Display detailed information about a specific room,
+    including hotel, images, amenities, and reviews.
+    """
+    room = get_object_or_404(
+        HotelRoom.objects
+        .select_related('hotel')
+        .prefetch_related('images', 'room_amenities__amenity', 'reviews__user'),
+        pk=room_id,
+        hotel__partner=request.user  # Ensure partner owns the hotel
+    )
+
+    context = {
+        'room': room,
+        'hotel': room.hotel,
+        'images': room.images.all(),
+        'amenities': room.room_amenities.all(),
+        'reviews': room.reviews.all(),
+    }
+
+    return render(request, 'partners/pages/hotel/rooms/show.html', context)
 
 @hotel_partner_required
 def editRoom(request):
