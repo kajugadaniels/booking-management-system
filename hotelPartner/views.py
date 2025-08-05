@@ -115,19 +115,16 @@ def editHotel(request, hotel_id):
 @hotel_partner_required
 def deleteHotel(request, hotel_id):
     """
-    Permanently delete a hotel owned by the logged-in partner.
-    Only accepts POST requests.
+    Delete a Hotel belonging to the logged-in partner.
     """
+    # Ensure the car exists and belongs to this partner
     hotel = get_object_or_404(Hotel, pk=hotel_id, partner=request.user)
 
-    if request.method == 'POST':
-        hotel_name = hotel.name
-        hotel.delete()
-        messages.success(request, f'Hotel "{hotel_name}" was deleted successfully.')
-        return redirect('hotelPartner:getHotels')
-    else:
-        messages.error(request, "Invalid request method.")
-        return redirect('hotelPartner:showHotel', hotel_id=hotel_id)
+    hotel_name = hotel.name
+    hotel.delete()
+    messages.success(request, f'Hotel "{hotel_name}" was deleted successfully.')
+
+    return redirect('hotelPartner:getHotels')
 
 @hotel_partner_required
 def getRooms(request):
