@@ -150,49 +150,51 @@ def getRooms(request):
 @hotel_partner_required
 def addRoom(request):
     """
-    Allow hotel partners to add a new room to their hotel
-    with image uploads and amenity selection.
+    Create a new hotel room for a hotel owned by the current partner.
+    Includes dynamic image and amenity formsets.
     """
-    # Fetch all hotels owned by the current partner
-    hotels = Hotel.objects.filter(partner=request.user)
+    # Restrict hotel choices to current partner
+    hotels_qs = request.user.hotels.all()
+
+    if not hotels_qs.exists():
+        messages.error(request, "You must add at least one hotel before adding rooms.")
+        return redirect('hotelPartner:getHotels')
 
     if request.method == 'POST':
         form = HotelRoomForm(request.POST)
-        image_fs = RoomImageFormSet(request.POST, request.FILES, prefix='images')
-        amenity_fs = RoomAmenityFormSet(request.POST, prefix='amenities')
+        form.fields['hotel'] = forms.ModelChoiceField(queryset=hotels_qs)
 
-        hotel_id = request.POST.get('hotel')
-        try:
-            selected_hotel = hotels.get(pk=hotel_id)
-        except (Hotel.DoesNotExist, ValueError, TypeError):
-            selected_hotel = None
+        image_formset = RoomImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
+        amenity_formset = RoomAmenityFormSet(request.POST, instance=form.instance, prefix='amenities')
 
-        if selected_hotel:
-            form.instance.hotel = selected_hotel
+        selected_hotel_id = request.POST.get('hotel')
+        if selected_hotel_id:
+            try:
+                form.instance.hotel = hotels_qs.get(pk=selected_hotel_id)
+            except:
+                form.add_error(None, "Invalid hotel selection.")
 
-        if form.is_valid() and selected_hotel and image_fs.is_valid() and amenity_fs.is_valid():
+        if form.is_valid() and image_formset.is_valid() and amenity_formset.is_valid():
             room = form.save()
-            image_fs.instance = room
-            image_fs.save()
-            amenity_fs.instance = room
-            amenity_fs.save()
+            image_formset.instance = room
+            amenity_formset.instance = room
+            image_formset.save()
+            amenity_formset.save()
 
-            messages.success(request, "Room created successfully!")
+            messages.success(request, "Room added successfully.")
             return redirect('hotelPartner:getRooms')
         else:
             messages.error(request, "Please correct the errors below.")
     else:
         form = HotelRoomForm()
-        image_fs = RoomImageFormSet(prefix='images')
-        amenity_fs = RoomAmenityFormSet(prefix='amenities')
-        selected_hotel = None
+        form.fields['hotel'] = forms.ModelChoiceField(queryset=hotels_qs)
+        image_formset = RoomImageFormSet(prefix='images')
+        amenity_formset = RoomAmenityFormSet(prefix='amenities')
 
     context = {
         'form': form,
-        'image_formset': image_fs,
-        'amenity_formset': amenity_fs,
-        'hotels': hotels,
-        'selected_hotel': selected_hotel,
+        'image_formset': image_formset,
+        'amenity_formset': amenity_formset,
     }
 
     return render(request, 'partners/pages/hotel/rooms/create.html', context)
