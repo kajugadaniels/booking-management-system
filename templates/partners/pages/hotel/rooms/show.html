@@ -2,8 +2,76 @@
 
 {% block content %}
 
-    <div class="container-fluid">
-        Show Room Details
+<div class="container my-4">
+  <a href="{% url 'hotelPartner:getRooms' %}" class="btn btn-sm btn-light mb-3">&larr; Back to Rooms</a>
+
+  <h2>{{ room.name }}</h2>
+  <p class="text-muted">{{ room.description }}</p>
+
+  <div class="mb-3">
+    <strong>Hotel:</strong> {{ hotel.name }}<br>
+    <strong>Room Type:</strong> {{ room.get_room_type_display }}<br>
+    <strong>Bed Type:</strong> {{ room.get_bed_type_display }}<br>
+    <strong>Occupancy:</strong> {{ room.occupancy }} guest(s)<br>
+    <strong>Size:</strong> {{ room.size }}<br>
+    <strong>Price/Night:</strong> ${{ room.price_per_night }}<br>
+    <strong>Refundable:</strong> {{ room.refundable|yesno:"Yes,No" }}<br>
+    <strong>Status:</strong> 
+    {% if room.is_available %}
+      <span class="badge bg-success">Available</span>
+    {% else %}
+      <span class="badge bg-danger">Unavailable</span>
+    {% endif %}
+  </div>
+
+  <hr>
+
+  <h4>Room Images</h4>
+  {% if images %}
+    <div class="row">
+      {% for img in images %}
+        <div class="col-md-3 mb-3">
+          <img src="{{ img.image.url }}" class="img-fluid rounded shadow-sm" alt="{{ img.caption }}">
+          {% if img.caption %}
+            <small class="d-block text-muted mt-1">{{ img.caption }}</small>
+          {% endif %}
+        </div>
+      {% endfor %}
     </div>
+  {% else %}
+    <p>No images uploaded.</p>
+  {% endif %}
+
+  <hr>
+
+  <h4>Amenities</h4>
+  {% if amenities %}
+    <ul>
+      {% for item in amenities %}
+        <li>{{ item.amenity.name }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No amenities assigned.</p>
+  {% endif %}
+
+  <hr>
+
+  <h4>Reviews ({{ reviews|length }})</h4>
+  {% if reviews %}
+    {% for review in reviews %}
+      <div class="card mb-2">
+        <div class="card-body">
+          <h6 class="card-title">{{ review.user.name }} - {{ review.rating }}★</h6>
+          <strong>{{ review.title }}</strong>
+          <p class="card-text">{{ review.review }}</p>
+          <small class="text-muted">{{ review.created_at|date:"Y-m-d H:i" }}</small>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p>No reviews yet for this room.</p>
+  {% endif %}
+</div>
 
 {% endblock %}
