@@ -1,4 +1,5 @@
 from partner.models import *
+from hotelPartner.forms import *
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.shortcuts import render, redirect
@@ -14,7 +15,35 @@ def getHotels(request):
 
 @hotel_partner_required
 def addHotel(request):
-    return render(request, 'partners/pages/hotel/hotels/create.html')
+    """
+    Allow logged-in hotel partners to add a new hotel
+    with optional image uploads using formsets.
+    """
+    if request.method == 'POST':
+        form = HotelForm(request.POST)
+        form.instance.partner = request.user
+
+        formset = HotelImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
+
+        if form.is_valid() and formset.is_valid():
+            hotel = form.save()
+            formset.instance = hotel
+            formset.save()
+
+            messages.success(request, "Hotel added successfully.")
+            return redirect('hotelPartner:getHotels')
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = HotelForm()
+        formset = HotelImageFormSet(prefix='images')
+
+    context = {
+        'form': form,
+        'image_formset': formset,
+    }
+
+    return render(request, 'partners/pages/hotel/hotels/create.html', context)
 
 @hotel_partner_required
 def showHotel(request):
