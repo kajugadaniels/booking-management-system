@@ -59,3 +59,7 @@ def bookingDetail(request):
 @hotel_partner_required
 def bookingApprove(request):
     return render(request, 'partners/pages/hotel/bookings/approve.html')
+
+@hotel_partner_required
+def getPayments(request):
+    return render(request, 'partners/pages/hotel/payments/index.html')
