@@ -1,34 +1,20 @@
 {% extends 'layouts/partners.html' %}
 {% block content %}
-<div class="container-fluid mt-4">
-  <h3>{% if hotel %}Edit{% else %}Add{% endif %} Hotel</h3>
+<form method="POST" enctype="multipart/form-data">
+  {% csrf_token %}
+  <h4>Hotel Details</h4>
+  {{ form.as_p }}
 
-  <form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {% for field in form %}
-      <div class="mb-3">
-        {{ field.label_tag }} {{ field }}
-        {% if field.errors %}<div class="text-danger">{{ field.errors }}</div>{% endif %}
-      </div>
-    {% endfor %}
+  <hr />
+  <h4>Hotel Images</h4>
+  {{ image_formset.management_form }}
+  {% for form in image_formset %}
+    <div class="image-form">
+      {{ form.as_p }}
+    </div>
+  {% endfor %}
 
-    <h5>Images</h5>
-    {{ formset.management_form }}
-    {% for imgf in formset %}
-      <div class="row mb-2">
-        <div class="col-md-4">{{ imgf.image }}</div>
-        <div class="col-md-6">{{ imgf.caption }}</div>
-        <div class="col-md-2">{{ imgf.DELETE }} Delete</div>
-      </div>
-      {% if imgf.non_field_errors %}
-        <div class="text-danger">{{ imgf.non_field_errors }}</div>
-      {% endif %}
-    {% endfor %}
+  <button type="submit" class="btn btn-primary">Save Hotel</button>
+</form>
 
-    <button type="submit" class="btn btn-primary">
-      {% if hotel %}Update Hotel{% else %}Create Hotel{% endif %}
-    </button>
-    <a href="{% url 'hotelPartner:getHotels' %}" class="btn btn-secondary">Cancel</a>
-  </form>
-</div>
 {% endblock %}
