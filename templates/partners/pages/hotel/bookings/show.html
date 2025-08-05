@@ -2,8 +2,45 @@
 
 {% block content %}
 
-    <div class="container-fluid">
-        Booking details
-    </div>
+<div class="container my-4">
+  <a href="{% url 'hotelPartner:getBookings' %}" class="btn btn-sm btn-light mb-3">&larr; Back to Bookings</a>
+
+  <h2>Booking Details</h2>
+  <hr>
+
+  <h5>Guest</h5>
+  <p>
+    <strong>Name:</strong> {{ booking.user.name }}<br>
+    <strong>Email:</strong> {{ booking.user.email }}<br>
+  </p>
+
+  <h5>Hotel & Room</h5>
+  <p>
+    <strong>Hotel:</strong> {{ booking.room.hotel.name }}<br>
+    <strong>Room:</strong> {{ booking.room.name }} ({{ booking.room.get_room_type_display }})<br>
+    <strong>Bed:</strong> {{ booking.room.get_bed_type_display }}<br>
+    <strong>Occupancy:</strong> {{ booking.room.occupancy }} guest(s)
+  </p>
+
+  <h5>Booking Info</h5>
+  <p>
+    <strong>Check-in:</strong> {{ booking.check_in }}<br>
+    <strong>Check-out:</strong> {{ booking.check_out }}<br>
+    <strong>Total Nights:</strong> {{ booking.duration }}<br>
+    <strong>Guests:</strong> {{ booking.guests }}<br>
+    <strong>Total Price:</strong> ${{ booking.total_price }}<br>
+    <strong>Status:</strong>
+    <span class="badge bg-secondary">{{ booking.get_status_display }}</span>
+  </p>
+
+  {% if booking.special_requests %}
+    <h5>Special Requests</h5>
+    <p>{{ booking.special_requests }}</p>
+  {% endif %}
+
+  <hr>
+
+  <a href="{% url 'hotelPartner:bookingApprove' booking.id %}" class="btn btn-sm btn-outline-primary">Update Status</a>
+</div>
 
 {% endblock %}
