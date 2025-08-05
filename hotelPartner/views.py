@@ -1,7 +1,9 @@
+from hotel.models import *
 from partner.models import *
 from hotelPartner.forms import *
 from django.contrib import messages
 from django.contrib.auth import logout
+from django.core.paginator import Paginator
 from django.shortcuts import render, redirect
 from partner.decorators import hotel_partner_required
 
@@ -11,7 +13,20 @@ def dashboard(request):
 
 @hotel_partner_required
 def getHotels(request):
-    return render(request, 'partners/pages/hotel/hotels/index.html')
+    """
+    Display a paginated list of hotels owned by the currently logged-in partner.
+    """
+    hotels_qs = Hotel.objects.filter(partner=request.user).order_by('-created_at')
+    paginator = Paginator(hotels_qs, 10)  # Show 10 hotels per page
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+        'total_hotels': hotels_qs.count(),
+    }
+
+    return render(request, 'partners/pages/hotel/hotels/index.html', context)
 
 @hotel_partner_required
 def addHotel(request):
