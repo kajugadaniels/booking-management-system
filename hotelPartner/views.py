@@ -6,7 +6,7 @@ from django.contrib.auth import logout
 from django.core.paginator import Paginator
 from partner.decorators import hotel_partner_required
 from django.shortcuts import render, redirect, get_object_or_404
-
+    
 @hotel_partner_required
 def dashboard(request):
     return render(request, 'partners/pages/hotel/dashboard.html')
