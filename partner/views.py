@@ -107,6 +107,32 @@ def editProfile(request):
 
     return render(request, 'partners/pages/profile/edit.html', context)
 
+@partner_required
+def changePassword(request):
+    """
+    Allow partner to change their password securely.
+    """
+    partner = request.user
+
+    if request.method == 'POST':
+        form = PartnerChangePasswordForm(request.POST, partner=partner)
+        if form.is_valid():
+            partner.set_password(form.cleaned_data['new_password'])
+            partner.save()
+            messages.success(request, "Password changed successfully. Please log in again.")
+            logout(request)
+            return redirect('partners:getLogin')
+        else:
+            messages.error(request, "Please fix the errors below.")
+    else:
+        form = PartnerChangePasswordForm(partner=partner)
+
+    context = {
+        'form': form
+    }
+
+    return render(request, 'partners/pages/profile/change_password.html', context)
+
 def permission_denied_view(request, exception=None):
     """
     Rendered whenever PermissionDenied is raised.
