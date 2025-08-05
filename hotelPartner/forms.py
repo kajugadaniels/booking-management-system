@@ -40,3 +40,50 @@ HotelImageFormSet = inlineformset_factory(
     extra=1,
     can_delete=True
 )
+
+class HotelRoomForm(forms.ModelForm):
+    class Meta:
+        model = HotelRoom
+        exclude = ['hotel', 'created_at']
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control'}),
+            'room_type': forms.Select(attrs={'class': 'form-select'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'bed_type': forms.Select(attrs={'class': 'form-select'}),
+            'occupancy': forms.NumberInput(attrs={'class': 'form-control'}),
+            'size': forms.TextInput(attrs={'class': 'form-control'}),
+            'price_per_night': forms.NumberInput(attrs={'class': 'form-control'}),
+            'refundable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_available': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+class RoomImageForm(forms.ModelForm):
+    class Meta:
+        model = RoomImage
+        fields = ['image', 'caption']
+        widgets = {
+            'image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
+            'caption': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Optional caption'}),
+        }
+
+class RoomAmenityForm(forms.ModelForm):
+    class Meta:
+        model = RoomAmenity
+        fields = ['amenity']
+        widgets = {
+            'amenity': forms.Select(attrs={'class': 'form-select select2'}),
+        }
+
+RoomImageFormSet = inlineformset_factory(
+    HotelRoom, RoomImage,
+    form=RoomImageForm,
+    extra=1,
+    can_delete=True
+)
+
+RoomAmenityFormSet = inlineformset_factory(
+    HotelRoom, RoomAmenity,
+    form=RoomAmenityForm,
+    extra=1,
+    can_delete=True
+)
