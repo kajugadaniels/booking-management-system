@@ -51,8 +51,8 @@ class HotelRoomForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'bed_type': forms.Select(attrs={'class': 'form-select'}),
             'occupancy': forms.NumberInput(attrs={'class': 'form-control'}),
-            'size': forms.TextInput(attrs={'class': 'form-control'}),
-            'price_per_night': forms.NumberInput(attrs={'class': 'form-control'}),
+            'size': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. 30 sqm'}),
+            'price_per_night': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
             'refundable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'is_available': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
@@ -63,7 +63,7 @@ class RoomImageForm(forms.ModelForm):
         fields = ['image', 'caption']
         widgets = {
             'image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
-            'caption': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Optional caption'}),
+            'caption': forms.TextInput(attrs={'class': 'form-control'}),
         }
 
 class RoomAmenityForm(forms.ModelForm):
