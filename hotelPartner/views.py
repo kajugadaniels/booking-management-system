@@ -282,7 +282,33 @@ def deleteRoom(request, room_id):
 
 @hotel_partner_required
 def getBookings(request):
-    return render(request, 'partners/pages/hotel/bookings/index.html')
+    """
+    Retrieve and paginate all room bookings for the partner's hotels.
+    Supports optional filtering by booking status.
+    """
+    partner = request.user
+
+    # Base queryset: bookings for rooms in this partner's hotels
+    bookings_qs = RoomBooking.objects.filter(room__hotel__partner=partner) \
+                                     .select_related('room', 'user', 'room__hotel') \
+                                     .order_by('-created_at')
+
+    # Optional status filter
+    status = request.GET.get('status', '')
+    if status:
+        bookings_qs = bookings_qs.filter(status=status)
+
+    paginator = Paginator(bookings_qs, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'page_obj': page_obj,
+        'status_choices': RoomBooking.STATUS_CHOICES,
+        'current_status': status,
+    }
+
+    return render(request, 'partners/pages/hotel/bookings/index.html', context)
 
 @hotel_partner_required
 def bookingDetail(request):
