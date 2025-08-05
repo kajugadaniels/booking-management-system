@@ -23,3 +23,7 @@ def showHotel(request):
 @hotel_partner_required
 def editHotel(request):
     return render(request, 'partners/pages/hotel/hotels/edit.html')
+
+@hotel_partner_required
+def deleteHotel(request):
+    pass

@@ -12,4 +12,5 @@ urlpatterns = [
     path('hotel/add/', addHotel, name="addHotel"),
     path('hotel/1/', showHotel, name="showHotel"),
     path('hotel/1/edit/', editHotel, name="editHotel"),
+    path('hotel/1/delete/', deleteHotel, name="deleteHotel"),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
