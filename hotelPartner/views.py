@@ -4,8 +4,8 @@ from hotelPartner.forms import *
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.core.paginator import Paginator
-from django.shortcuts import render, redirect
 from partner.decorators import hotel_partner_required
+from django.shortcuts import render, redirect, get_object_or_404
 
 @hotel_partner_required
 def dashboard(request):
@@ -61,8 +61,25 @@ def addHotel(request):
     return render(request, 'partners/pages/hotel/hotels/create.html', context)
 
 @hotel_partner_required
-def showHotel(request):
-    return render(request, 'partners/pages/hotel/hotels/show.html')
+def showHotel(request, hotel_id):
+    """
+    Show detailed information about a hotel owned by the current partner.
+    Includes hotel info, images, reviews, and related rooms.
+    """
+    hotel = get_object_or_404(
+        Hotel.objects.prefetch_related('images', 'reviews__user', 'rooms__images'),
+        pk=hotel_id,
+        partner=request.user
+    )
+
+    context = {
+        'hotel': hotel,
+        'images': hotel.images.all(),
+        'reviews': hotel.reviews.all(),
+        'rooms': hotel.rooms.all(),
+    }
+
+    return render(request, 'partners/pages/hotel/hotels/show.html', context)
 
 @hotel_partner_required
 def editHotel(request):
