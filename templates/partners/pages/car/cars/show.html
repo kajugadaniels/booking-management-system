@@ -80,8 +80,8 @@
         <div class="card-body">
           <h5 class="f-w-600">Car Features</h5>
           <ul>
-            {% for feat in car.features.all %}
-              <li><i class="fa fa-check-circle text-success me-1"></i>{{ feat.feature.name }}</li>
+            {% for feature in features %}
+              <li><i class="fa fa-check-circle text-success me-1"></i>{{ feature.name }}</li>
             {% empty %}
               <li class="text-muted">No features added.</li>
             {% endfor %}

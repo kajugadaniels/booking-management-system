@@ -126,7 +126,7 @@ def showCar(request, car_id):
         partner=request.user
     )
 
-    features = [cf.feature.name for cf in car.carfeature_set.all()]
+    features = [cf.feature for cf in car.carfeature_set.all()]
     bookings = car.bookings.select_related('user').order_by('-created_at')
     total_bookings = bookings.count()
     total_reviews = car.reviews.count()
