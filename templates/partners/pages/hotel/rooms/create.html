@@ -1,67 +1,142 @@
 {% extends 'layouts/partners.html' %}
+{% load static %}
 
 {% block content %}
-
-<div class="container my-4">
-  <a href="{% url 'hotelPartner:getRooms' %}" class="btn btn-sm btn-light mb-3">&larr; Back to Rooms</a>
-  <h2>Add New Room</h2>
-
+<div class="container-fluid mt-4">
+  <h3 class="mb-4">Add New Room</h3>
   <form method="POST" enctype="multipart/form-data">
     {% csrf_token %}
 
-    <h4>Room Details</h4>
-    {{ form.as_p }}
-
-    <hr>
-    <h4>Room Images</h4>
-    {{ image_formset.management_form }}
-    <div id="image-formset-container">
-      {% for image_form in image_formset %}
-        <div class="border p-3 mb-2">
-          {{ image_form.as_p }}
-        </div>
-      {% endfor %}
+    <!-- 🛏️ Room Details -->
+    <div class="card p-4 mb-4">
+      <h5>Room Information</h5>
+      <div class="row g-3">
+        {% for field in form %}
+          {% if field.name == "description" %}
+            <div class="col-md-12">
+              <label class="form-label">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger small">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+          {% else %}
+            <div class="col-md-4">
+              <label class="form-label">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger small">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
     </div>
-    <button type="button" class="btn btn-outline-secondary" id="add-image-form">+ Add Image</button>
 
-    <hr>
-    <h4>Room Amenities</h4>
-    {{ amenity_formset.management_form }}
-    <div id="amenity-formset-container">
-      {% for amenity_form in amenity_formset %}
-        <div class="border p-3 mb-2">
-          {{ amenity_form.as_p }}
-        </div>
-      {% endfor %}
+    <!-- 🖼️ Upload Room Images -->
+    <div class="card p-4 mb-4">
+      <h5>Upload Room Images</h5>
+      {{ image_formset.management_form }}
+      <div class="dropzone" id="roomImageDropzone"></div>
+      <div id="image-input-container" style="display: none;"></div>
     </div>
-    <button type="button" class="btn btn-outline-secondary" id="add-amenity-form">+ Add Amenity</button>
 
-    <hr>
-    <button type="submit" class="btn btn-primary">Save Room</button>
+    <!-- 🛎️ Room Amenities -->
+    <div class="card p-4 mb-4">
+      <h5>Select Amenities</h5>
+      {{ amenity_formset.management_form }}
+      <div class="row g-2">
+        {% for amenity in amenity_formset.empty_form.fields.amenity.queryset %}
+          <div class="col-md-3">
+            <label class="form-check-label d-flex align-items-center">
+              <input type="checkbox" name="amenities-{{ forloop.counter0 }}-amenity" value="{{ amenity.id }}" class="form-check-input me-2">
+              {{ amenity.name }}
+            </label>
+          </div>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="amenities-TOTAL_FORMS" value="{{ amenity_formset.total_form_count }}">
+      <input type="hidden" name="amenities-INITIAL_FORMS" value="0">
+      <input type="hidden" name="amenities-MIN_NUM_FORMS" value="0">
+      <input type="hidden" name="amenities-MAX_NUM_FORMS" value="1000">
+    </div>
+
+    <div class="text-end">
+      <button type="submit" class="btn btn-primary">Save Room</button>
+    </div>
   </form>
 </div>
 
+<!-- ✅ DropzoneJS -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.js"></script>
+
+<!-- ✅ CKEditor -->
+<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    function setupFormset(buttonId, containerId, prefix) {
-      const addBtn = document.getElementById(buttonId);
-      const container = document.getElementById(containerId);
-      const totalForms = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
-
-      addBtn.addEventListener('click', () => {
-        const index = parseInt(totalForms.value);
-        const newFormHtml = container.querySelector('div').cloneNode(true);
-        const regex = new RegExp(`${prefix}-\\d+`, 'g');
-
-        newFormHtml.innerHTML = newFormHtml.innerHTML.replace(regex, `${prefix}-${index}`);
-        container.appendChild(newFormHtml);
-        totalForms.value = index + 1;
-      });
+    if (document.getElementById('id_description')) {
+      CKEDITOR.replace('id_description');
     }
-
-    setupFormset('add-image-form', 'image-formset-container', 'images');
-    setupFormset('add-amenity-form', 'amenity-formset-container', 'amenities');
   });
 </script>
 
+<!-- ✅ Dropzone Logic -->
+<script>
+  Dropzone.autoDiscover = false;
+
+  const dropzone = new Dropzone("#roomImageDropzone", {
+    url: "#",
+    autoProcessQueue: false,
+    uploadMultiple: true,
+    addRemoveLinks: true,
+    maxFilesize: 5,
+    acceptedFiles: 'image/*',
+    parallelUploads: 10,
+    dictDefaultMessage: "Drop room images here or click to upload",
+    init: function () {
+      this.on("addedfile", function (file) {
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          const base64Data = event.target.result;
+          const index = document.querySelectorAll('#image-input-container input[type="hidden"]').length;
+
+          const wrapper = document.createElement('div');
+          wrapper.classList.add('mb-2');
+
+          const imgInput = document.createElement('input');
+          imgInput.type = 'hidden';
+          imgInput.name = `images-${index}-base64`;
+          imgInput.value = base64Data;
+
+          const captionInput = document.createElement('input');
+          captionInput.type = 'text';
+          captionInput.name = `images-${index}-caption`;
+          captionInput.placeholder = 'Enter caption';
+          captionInput.className = 'form-control mt-1';
+
+          wrapper.appendChild(imgInput);
+          wrapper.appendChild(captionInput);
+
+          document.getElementById('image-input-container').appendChild(wrapper);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      this.on("removedfile", function () {
+        // Optional: remove from hidden inputs
+      });
+    }
+  });
+</script>
+
+<style>
+  .dropzone {
+    border: 2px dashed #0d6efd;
+    padding: 2rem;
+    border-radius: 10px;
+    background-color: #f8f9fa;
+    text-align: center;
+  }
+</style>
 {% endblock %}
