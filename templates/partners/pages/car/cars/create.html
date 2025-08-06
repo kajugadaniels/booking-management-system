@@ -104,15 +104,22 @@
     dictDefaultMessage: "Drop images here or click to upload",
     init: function () {
       this.on("addedfile", function (file) {
-        const inputIndex = document.querySelectorAll('#image-input-container input[type="file"]').length;
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          const base64Data = event.target.result;
 
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.name = `images-${inputIndex}-image`;
-        input.files = file; // will not work directly; dropzone is client-only — handled server-side
-        input.style.display = 'none';
+          // Create a hidden input with base64 image data
+          const inputIndex = document.querySelectorAll('#image-input-container input[type="hidden"]').length;
 
-        document.getElementById('image-input-container').appendChild(input);
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = `images-${inputIndex}-base64`;
+          input.value = base64Data;
+
+          document.getElementById('image-input-container').appendChild(input);
+        };
+
+        reader.readAsDataURL(file);
       });
 
       this.on("removedfile", function (file) {

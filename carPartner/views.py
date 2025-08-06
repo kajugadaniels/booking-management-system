@@ -1,8 +1,11 @@
+import uuid
+import base64
 from partner.models import *
 from payment.models import *
 from carPartner.forms import *
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.core.files.base import ContentFile
 from partner.decorators import car_owner_required
 from django.shortcuts import render, redirect, get_object_or_404
 
@@ -84,12 +87,18 @@ def addCar(request):
         img_fs = CarImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
         feat_fs = CarFeatureFormSet(request.POST, instance=form.instance, prefix='features')
 
-        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
-            car = form.save()  # partner already set
-            img_fs.instance = car
-            img_fs.save()
+        if form.is_valid() and feat_fs.is_valid():
+            car = form.save()
             feat_fs.instance = car
             feat_fs.save()
+
+            # Handle base64 images from hidden inputs
+            for name, value in request.POST.items():
+                if name.startswith('images-') and name.endswith('-base64'):
+                    format, imgstr = value.split(';base64,')
+                    ext = format.split('/')[-1]
+                    img_data = ContentFile(base64.b64decode(imgstr), name=f'car_image_{uuid.uuid4()}.{ext}')
+                    CarImage.objects.create(car=car, image=img_data)
 
             messages.success(request, "Car created successfully!")
             return redirect('carPartner:getCars')
