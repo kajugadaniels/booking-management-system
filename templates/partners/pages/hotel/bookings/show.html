@@ -1,46 +1,58 @@
 {% extends 'layouts/partners.html' %}
+{% load static %}
 
 {% block content %}
+<div class="container-fluid mt-4">
+  <a href="{% url 'hotelPartner:getBookings' %}" class="btn btn-light mb-3">&larr; Back to Bookings</a>
 
-<div class="container my-4">
-  <a href="{% url 'hotelPartner:getBookings' %}" class="btn btn-sm btn-light mb-3">&larr; Back to Bookings</a>
+  <div class="card">
+    <div class="card-body">
 
-  <h2>Booking Details</h2>
-  <hr>
+      <h4 class="mb-4">Booking Details</h4>
 
-  <h5>Guest</h5>
-  <p>
-    <strong>Name:</strong> {{ booking.user.name }}<br>
-    <strong>Email:</strong> {{ booking.user.email }}<br>
-  </p>
+      <div class="row g-4">
+        <!-- Guest Info -->
+        <div class="col-md-4">
+          <h6 class="fw-bold">Guest Info</h6>
+          <p class="mb-1"><strong>Name:</strong> {{ booking.user.name }}</p>
+          <p class="mb-1"><strong>Email:</strong> {{ booking.user.email }}</p>
+        </div>
 
-  <h5>Hotel & Room</h5>
-  <p>
-    <strong>Hotel:</strong> {{ booking.room.hotel.name }}<br>
-    <strong>Room:</strong> {{ booking.room.name }} ({{ booking.room.get_room_type_display }})<br>
-    <strong>Bed:</strong> {{ booking.room.get_bed_type_display }}<br>
-    <strong>Occupancy:</strong> {{ booking.room.occupancy }} guest(s)
-  </p>
+        <!-- Hotel & Room Info -->
+        <div class="col-md-4">
+          <h6 class="fw-bold">Hotel & Room</h6>
+          <p class="mb-1"><strong>Hotel:</strong> {{ booking.room.hotel.name }}</p>
+          <p class="mb-1"><strong>Room:</strong> {{ booking.room.name }} ({{ booking.room.get_room_type_display }})</p>
+          <p class="mb-1"><strong>Bed:</strong> {{ booking.room.get_bed_type_display }}</p>
+          <p class="mb-1"><strong>Occupancy:</strong> {{ booking.room.occupancy }} guest(s)</p>
+        </div>
 
-  <h5>Booking Info</h5>
-  <p>
-    <strong>Check-in:</strong> {{ booking.check_in }}<br>
-    <strong>Check-out:</strong> {{ booking.check_out }}<br>
-    <strong>Total Nights:</strong> {{ booking.duration }}<br>
-    <strong>Guests:</strong> {{ booking.guests }}<br>
-    <strong>Total Price:</strong> ${{ booking.total_price }}<br>
-    <strong>Status:</strong>
-    <span class="badge bg-secondary">{{ booking.get_status_display }}</span>
-  </p>
+        <!-- Booking Info -->
+        <div class="col-md-4">
+          <h6 class="fw-bold">Booking Info</h6>
+          <p class="mb-1"><strong>Check-in:</strong> {{ booking.check_in }}</p>
+          <p class="mb-1"><strong>Check-out:</strong> {{ booking.check_out }}</p>
+          <p class="mb-1"><strong>Nights:</strong> {{ booking.duration }}</p>
+          <p class="mb-1"><strong>Guests:</strong> {{ booking.guests }}</p>
+          <p class="mb-1"><strong>Total:</strong> ${{ booking.total_price }}</p>
+          <p class="mb-1"><strong>Status:</strong>
+            <span class="badge bg-secondary">{{ booking.get_status_display }}</span>
+          </p>
+        </div>
+      </div>
 
-  {% if booking.special_requests %}
-    <h5>Special Requests</h5>
-    <p>{{ booking.special_requests }}</p>
-  {% endif %}
+      {% if booking.special_requests %}
+        <hr>
+        <h6 class="fw-bold">Special Requests</h6>
+        <p>{{ booking.special_requests }}</p>
+      {% endif %}
 
-  <hr>
+      <hr>
+      <div class="text-end">
+        <a href="{% url 'hotelPartner:bookingApprove' booking.id %}" class="btn btn-outline-primary">Update Status</a>
+      </div>
 
-  <a href="{% url 'hotelPartner:bookingApprove' booking.id %}" class="btn btn-sm btn-outline-primary">Update Status</a>
+    </div>
+  </div>
 </div>
-
 {% endblock %}
