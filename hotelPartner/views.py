@@ -351,7 +351,7 @@ def showRoom(request, room_id):
 @hotel_partner_required
 def editRoom(request, room_id):
     """
-    Allow hotel partners to edit an existing room, including its images and amenities.
+    Edit a hotel room including room details, base64 image uploads, and amenity management.
     """
     room = get_object_or_404(
         HotelRoom.objects.select_related('hotel'),
@@ -369,6 +369,34 @@ def editRoom(request, room_id):
             image_formset.save()
             amenity_formset.save()
 
+            # ✅ Delete images selected for removal
+            to_delete = request.POST.getlist('deleted_images[]')
+            if to_delete:
+                RoomImage.objects.filter(id__in=to_delete, room=room).delete()
+
+            # ✅ Add new base64 images
+            for name, value in request.POST.items():
+                if name.startswith('images-') and name.endswith('-base64'):
+                    try:
+                        if ';base64,' not in value:
+                            continue
+                        format, imgstr = value.split(';base64,')
+                        ext = format.split('/')[-1].strip().lower()
+                        if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                            continue
+
+                        decoded = base64.b64decode(imgstr)
+                        img_io = io.BytesIO(decoded)
+                        img_io.seek(0)
+                        Image.open(img_io).verify()
+
+                        img_data = ContentFile(decoded, name=f'room_image_{uuid.uuid4()}.{ext}')
+                        RoomImage.objects.create(room=room, image=img_data)
+
+                    except Exception as e:
+                        print(f"⚠️ Skipping invalid room image: {e}")
+                        continue
+
             messages.success(request, "Room updated successfully.")
             return redirect('hotelPartner:showRoom', room_id=room.id)
         else:
@@ -383,6 +411,7 @@ def editRoom(request, room_id):
         'image_formset': image_formset,
         'amenity_formset': amenity_formset,
         'room': room,
+        'existing_images': room.images.all(),
     }
 
     return render(request, 'partners/pages/hotel/rooms/edit.html', context)
