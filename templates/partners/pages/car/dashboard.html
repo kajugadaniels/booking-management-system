@@ -2,8 +2,110 @@
 
 {% block content %}
 
-    <div class="container-fluid">
-        Dashboard for Car Partner
+<div class="container my-4">
+  <h2 class="mb-4">Car Partner Dashboard</h2>
+
+  <!-- Stat Cards -->
+  <div class="row g-4">
+    <div class="col-md-3">
+      <div class="card text-white bg-primary shadow">
+        <div class="card-body">
+          <h5 class="card-title">Cars</h5>
+          <p class="fs-3">{{ total_cars }}</p>
+        </div>
+      </div>
     </div>
+    <div class="col-md-3">
+      <div class="card text-white bg-info shadow">
+        <div class="card-body">
+          <h5 class="card-title">Bookings</h5>
+          <p class="fs-3">{{ total_bookings }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card text-white bg-success shadow">
+        <div class="card-body">
+          <h5 class="card-title">Revenue</h5>
+          <p class="fs-3">${{ total_revenue }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card text-white bg-warning shadow">
+        <div class="card-body">
+          <h5 class="card-title">Reviews</h5>
+          <p class="fs-3">{{ total_reviews }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Bookings -->
+  <div class="card mt-5">
+    <div class="card-body">
+      <h5 class="card-title">Recent Bookings</h5>
+      <div class="table-responsive">
+        <table class="table table-striped table-bordered">
+          <thead class="table-light">
+            <tr>
+              <th>Guest</th>
+              <th>Car</th>
+              <th>Pickup</th>
+              <th>Return</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for booking in recent_bookings %}
+              <tr>
+                <td>{{ booking.user.name }}</td>
+                <td>{{ booking.car.name }}</td>
+                <td>{{ booking.pick_up_date }}</td>
+                <td>{{ booking.return_date }}</td>
+                <td>
+                  <span class="badge bg-secondary">{{ booking.get_status_display }}</span>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5">No recent bookings.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly Booking Chart -->
+  <div class="card mt-5">
+    <div class="card-body">
+      <h5 class="card-title">Monthly Bookings</h5>
+      <canvas id="bookingChart" height="100"></canvas>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const ctx = document.getElementById('bookingChart');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [{% for item in monthly_stats %}"{{ item.month|date:"M Y" }}",{% endfor %}],
+      datasets: [{
+        label: 'Bookings',
+        data: [{% for item in monthly_stats %}{{ item.count }},{% endfor %}],
+        borderColor: '#0d6efd',
+        fill: false,
+        tension: 0.3
+      }]
+    },
+    options: {
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+</script>
 
 {% endblock %}
