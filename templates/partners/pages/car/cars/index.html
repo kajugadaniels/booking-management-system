@@ -57,15 +57,11 @@
                                 </div>
                                 <div class="product-details">
                                     <div class="d-flex mb-3">
-                                        <div class="col-md-4">
+                                        <div class="col-md-6">
                                             <i class="icon-car"></i>
                                             {{ car.car_brand.name }}
                                         </div>
-                                        <div class="col-md-4">
-                                            <i class="fa fa-gear"></i>
-                                            {{ car.car_type.name }}
-                                        </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-6">
                                             <i class="fa fa-diamond"></i>
                                             {% if car.is_available %}
                                                 <span class="badge bg-success text-white">Available</span>

@@ -1,5 +1,7 @@
+import io
 import uuid
 import base64
+from PIL import Image
 from partner.models import *
 from payment.models import *
 from carPartner.forms import *
@@ -95,10 +97,30 @@ def addCar(request):
             # Handle base64 images from hidden inputs
             for name, value in request.POST.items():
                 if name.startswith('images-') and name.endswith('-base64'):
-                    format, imgstr = value.split(';base64,')
-                    ext = format.split('/')[-1]
-                    img_data = ContentFile(base64.b64decode(imgstr), name=f'car_image_{uuid.uuid4()}.{ext}')
-                    CarImage.objects.create(car=car, image=img_data)
+                    try:
+                        if ';base64,' not in value:
+                            continue  # Skip if not a valid base64 format
+
+                        format, imgstr = value.split(';base64,')
+                        ext = format.split('/')[-1].strip().lower()
+
+                        # Optional: restrict allowed types
+                        if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                            continue
+
+                        decoded = base64.b64decode(imgstr)
+                        # Validate image before saving using PIL
+                        img_io = io.BytesIO(decoded)
+                        img_io.seek(0)
+                        Image.open(img_io).verify()  # Raises if invalid
+
+                        # Recreate the ContentFile for saving
+                        img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
+                        CarImage.objects.create(car=car, image=img_data)
+
+                    except Exception as e:
+                        print(f"⚠️ Skipping invalid image: {e}")
+                        continue
 
             messages.success(request, "Car created successfully!")
             return redirect('carPartner:getCars')
