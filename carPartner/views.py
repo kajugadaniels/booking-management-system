@@ -8,7 +8,44 @@ from django.shortcuts import render, redirect, get_object_or_404
 
 @car_owner_required
 def dashboard(request):
-    return render(request, 'partners/pages/car/dashboard.html')
+    """
+    Car owner dashboard: show stats, recent bookings, revenue, reviews and booking trends.
+    """
+    partner = request.user
+
+    # Summary stats
+    cars = Car.objects.filter(partner=partner)
+    bookings = CarBooking.objects.filter(car__partner=partner)
+    payments = CarPayment.objects.filter(booking__car__partner=partner, status='success')
+    reviews = CarReview.objects.filter(car__partner=partner)
+
+    total_cars = cars.count()
+    total_bookings = bookings.count()
+    total_reviews = reviews.count()
+    total_revenue = payments.aggregate(total=models.Sum('booking__total_price'))['total'] or 0
+
+    recent_bookings = bookings.select_related('car', 'user').order_by('-created_at')[:5]
+    recent_reviews = reviews.select_related('car', 'user').order_by('-created_at')[:5]
+
+    from django.db.models.functions import TruncMonth
+    monthly_stats = (
+        bookings.annotate(month=TruncMonth('created_at'))
+                .values('month')
+                .annotate(count=models.Count('id'))
+                .order_by('month')
+    )
+
+    context = {
+        'total_cars': total_cars,
+        'total_bookings': total_bookings,
+        'total_reviews': total_reviews,
+        'total_revenue': total_revenue,
+        'recent_bookings': recent_bookings,
+        'recent_reviews': recent_reviews,
+        'monthly_stats': monthly_stats,
+    }
+
+    return render(request, 'partners/pages/car/dashboard.html', context)
 
 @car_owner_required
 def getCars(request):
