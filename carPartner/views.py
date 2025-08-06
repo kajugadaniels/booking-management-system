@@ -179,8 +179,7 @@ def showCar(request, car_id):
 @car_owner_required
 def editCar(request, car_id):
     """
-    Edit and update a Car belonging to the logged-in partner,
-    including updating features and images.
+    Edit an existing car, including images and features.
     """
     car = get_object_or_404(Car, pk=car_id, partner=request.user)
 
@@ -193,19 +192,19 @@ def editCar(request, car_id):
             car = form.save()
             feat_fs.save()
 
-            # Clear old images if user has deleted some (handled by formset)
-            img_fs.save()
+            # ✅ Delete any manually removed existing images
+            to_delete = request.POST.getlist('deleted_images[]')
+            if to_delete:
+                CarImage.objects.filter(id__in=to_delete, car=car).delete()
 
-            # Handle new Dropzone base64 images
+            # ✅ Add new base64 images
             for name, value in request.POST.items():
                 if name.startswith('images-') and name.endswith('-base64'):
                     try:
                         if ';base64,' not in value:
                             continue
-
                         format, imgstr = value.split(';base64,')
                         ext = format.split('/')[-1].strip().lower()
-
                         if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
                             continue
 
@@ -218,11 +217,11 @@ def editCar(request, car_id):
                         CarImage.objects.create(car=car, image=img_data)
 
                     except Exception as e:
-                        print(f"⚠️ Skipped invalid image: {e}")
+                        print(f"⚠️ Skipping invalid image: {e}")
                         continue
 
-            messages.success(request, "Car updated successfully.")
-            return redirect('carPartner:showCar', car_id=car.id)
+            messages.success(request, "Car updated successfully!")
+            return redirect('carPartner:getCars')
         else:
             messages.error(request, "Please correct the errors below.")
     else:
@@ -230,11 +229,18 @@ def editCar(request, car_id):
         img_fs = CarImageFormSet(instance=car, prefix='images')
         feat_fs = CarFeatureFormSet(instance=car, prefix='features')
 
+    # 🔁 Get selected feature IDs for checkbox rendering
+    selected_feature_ids = set(car.carfeature_set.values_list('feature_id', flat=True))
+    all_features = CarFeature._meta.get_field('feature').related_model.objects.all()
+
     context = {
+        'car': car,
         'form': form,
         'image_formset': img_fs,
         'feature_formset': feat_fs,
-        'car': car,
+        'all_features': all_features,
+        'selected_feature_ids': selected_feature_ids,
+        'existing_images': car.images.all(),
     }
 
     return render(request, 'partners/pages/car/cars/edit.html', context)
