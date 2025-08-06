@@ -224,9 +224,8 @@ def getRooms(request):
 def addRoom(request):
     """
     Create a new hotel room for a hotel owned by the current partner.
-    Includes dynamic image and amenity formsets.
+    Includes image and amenity formsets and handles Dropzone base64 uploads.
     """
-    # Restrict hotel choices to current partner
     hotels_qs = request.user.hotels.all()
 
     if not hotels_qs.exists():
@@ -247,12 +246,36 @@ def addRoom(request):
             except:
                 form.add_error(None, "Invalid hotel selection.")
 
-        if form.is_valid() and image_formset.is_valid() and amenity_formset.is_valid():
+        if form.is_valid() and amenity_formset.is_valid():
             room = form.save()
             image_formset.instance = room
             amenity_formset.instance = room
             image_formset.save()
             amenity_formset.save()
+
+            # ✅ Handle Dropzone base64 uploads
+            for name, value in request.POST.items():
+                if name.startswith('images-') and name.endswith('-base64'):
+                    try:
+                        if ';base64,' not in value:
+                            continue
+                        format, imgstr = value.split(';base64,')
+                        ext = format.split('/')[-1].strip().lower()
+                        if ext not in ['jpg', 'jpeg', 'png', 'webp']:
+                            continue
+
+                        decoded = base64.b64decode(imgstr)
+                        img_io = io.BytesIO(decoded)
+                        img_io.seek(0)
+                        Image.open(img_io).verify()
+
+                        img_file = ContentFile(decoded, name=f'room_image_{uuid.uuid4()}.{ext}')
+                        caption = request.POST.get(name.replace('-base64', '-caption'), '')
+
+                        RoomImage.objects.create(room=room, image=img_file, caption=caption)
+                    except Exception as e:
+                        print(f"⚠️ Invalid image skipped: {e}")
+                        continue
 
             messages.success(request, "Room added successfully.")
             return redirect('hotelPartner:getRooms')
