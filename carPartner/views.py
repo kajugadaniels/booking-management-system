@@ -178,25 +178,26 @@ def showCar(request, car_id):
 
 @car_owner_required
 def editCar(request, car_id):
+    """
+    Edit an existing car, including images and features.
+    """
     car = get_object_or_404(Car, pk=car_id, partner=request.user)
-    existing_features = car.carfeature_set.values_list('feature_id', flat=True)
-    existing_images = car.images.all()
 
     if request.method == 'POST':
         form = CarForm(request.POST, request.FILES, instance=car)
+        img_fs = CarImageFormSet(request.POST, request.FILES, instance=car, prefix='images')
         feat_fs = CarFeatureFormSet(request.POST, instance=car, prefix='features')
 
         if form.is_valid() and feat_fs.is_valid():
             car = form.save()
             feat_fs.save()
 
-            # Handle removed images
-            raw_ids = request.POST.getlist('deleted_images[]')
-            cleaned_ids = [i.strip() for i in raw_ids if i.strip().isdigit()]
-            if cleaned_ids:
-                CarImage.objects.filter(id__in=cleaned_ids, car=car).delete()
+            # ✅ Delete any manually removed existing images
+            to_delete = request.POST.getlist('deleted_images[]')
+            if to_delete:
+                CarImage.objects.filter(id__in=to_delete, car=car).delete()
 
-            # Handle newly added base64 images
+            # ✅ Add new base64 images
             for name, value in request.POST.items():
                 if name.startswith('images-') and name.endswith('-base64'):
                     try:
@@ -206,43 +207,40 @@ def editCar(request, car_id):
                         ext = format.split('/')[-1].strip().lower()
                         if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
                             continue
+
                         decoded = base64.b64decode(imgstr)
                         img_io = io.BytesIO(decoded)
                         img_io.seek(0)
                         Image.open(img_io).verify()
+
                         img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
                         CarImage.objects.create(car=car, image=img_data)
+
                     except Exception as e:
                         print(f"⚠️ Skipping invalid image: {e}")
                         continue
 
-            # Handle checked features manually
-            selected_feature_ids = request.POST.getlist('features[]')
-            CarFeature.objects.filter(car=car).delete()
-            for fid in selected_feature_ids:
-                try:
-                    CarFeature.objects.create(car=car, feature_id=int(fid))
-                except Exception as e:
-                    print(f"⚠️ Feature add failed: {e}")
-                    continue
-
             messages.success(request, "Car updated successfully!")
-            return redirect('carPartner:showCar', car_id=car.id)
+            return redirect('carPartner:getCars')
         else:
             messages.error(request, "Please correct the errors below.")
     else:
         form = CarForm(instance=car)
+        img_fs = CarImageFormSet(instance=car, prefix='images')
         feat_fs = CarFeatureFormSet(instance=car, prefix='features')
 
-    all_features = Feature.objects.all()
+    # 🔁 Get selected feature IDs for checkbox rendering
+    selected_feature_ids = set(car.carfeature_set.values_list('feature_id', flat=True))
+    all_features = CarFeature._meta.get_field('feature').related_model.objects.all()
 
     context = {
-        'form': form,
-        'feature_formset': feat_fs,
         'car': car,
-        'existing_features': list(existing_features),
+        'form': form,
+        'image_formset': img_fs,
+        'feature_formset': feat_fs,
         'all_features': all_features,
-        'existing_images': existing_images,
+        'selected_feature_ids': selected_feature_ids,
+        'existing_images': car.images.all(),
     }
 
     return render(request, 'partners/pages/car/cars/edit.html', context)
