@@ -406,12 +406,15 @@ def editRoom(request, room_id):
         image_formset = RoomImageFormSet(instance=room, prefix='images')
         amenity_formset = RoomAmenityFormSet(instance=room, prefix='amenities')
 
+    selected_amenity_ids = set(room.room_amenities.values_list('amenity_id', flat=True))
+
     context = {
         'form': form,
         'image_formset': image_formset,
         'amenity_formset': amenity_formset,
         'room': room,
         'existing_images': room.images.all(),
+        'selected_amenity_ids': selected_amenity_ids,
     }
 
     return render(request, 'partners/pages/hotel/rooms/edit.html', context)

@@ -61,7 +61,7 @@
             <label class="form-check-label d-flex align-items-center">
               <input type="checkbox" name="amenities-{{ forloop.counter0 }}-amenity"
                      value="{{ amenity.id }}" class="form-check-input me-2"
-                     {% if amenity.id in room.room_amenities.values_list('amenity_id', flat=True) %}checked{% endif %}>
+                     {% if amenity.id in selected_amenity_ids %}checked{% endif %}>
               {{ amenity.name }}
             </label>
           </div>
