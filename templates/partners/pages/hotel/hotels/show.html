@@ -1,104 +1,136 @@
 {% extends 'layouts/partners.html' %}
 
 {% block content %}
-
-<div class="container my-4">
-  <a href="{% url 'hotelPartner:getHotels' %}" class="btn btn-sm btn-light mb-3">&larr; Back to Hotels</a>
-
-  <h2 class="mb-2">{{ hotel.name }} ({{ hotel.stars }}★)</h2>
-  <p class="text-muted">{{ hotel.description }}</p>
-
-  <div class="mb-3">
-    <strong>Location:</strong> {{ hotel.district }}, {{ hotel.province }}, {{ hotel.country }}<br>
-    <strong>Address:</strong> {{ hotel.address }}<br>
-    <strong>Phone:</strong> {{ hotel.phone_number }} |
-    <strong>Email:</strong> {{ hotel.email }}<br>
-    {% if hotel.website %}
-      <strong>Website:</strong> <a href="{{ hotel.website }}" target="_blank">{{ hotel.website }}</a><br>
-    {% endif %}
-    {% if hotel.map_url %}
-      <strong>Map:</strong> <a href="{{ hotel.map_url }}" target="_blank">View on Map</a>
-    {% endif %}
-  </div>
-
-  <hr>
-
-  <h4>Hotel Images</h4>
-  {% if images %}
-    <div class="row">
-      {% for img in images %}
-        <div class="col-md-3 mb-3">
-          <img src="{{ img.image.url }}" class="img-fluid rounded shadow-sm" alt="{{ img.caption }}">
-          {% if img.caption %}
-            <small class="d-block text-muted mt-1">{{ img.caption }}</small>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
-  {% else %}
-    <p>No images uploaded yet.</p>
-  {% endif %}
-
-  <hr>
-
-  <h4>Reviews ({{ reviews|length }})</h4>
-  {% if reviews %}
-    {% for review in reviews %}
-      <div class="card mb-2">
+<div class="container-fluid">
+  <div class="row product-page-main p-0">
+    <!-- Left: Hotel Images Carousel -->
+    <div class="col-xxl-4 col-md-6 box-col-6">
+      <div class="card">
         <div class="card-body">
-          <h6 class="card-title">{{ review.user.name }} - {{ review.rating }}★</h6>
-          <strong>{{ review.title }}</strong>
-          <p class="card-text">{{ review.review }}</p>
-          <small class="text-muted">{{ review.created_at|date:"Y-m-d H:i" }}</small>
+          <div class="product-slider owl-carousel owl-theme" id="sync1">
+            {% for img in images %}
+              <div class="item">
+                <img src="{{ img.image.url }}" class="img-fluid" alt="{{ img.caption }}">
+              </div>
+            {% empty %}
+              <div class="item">
+                <img src="https://salonlfc.com/wp-content/uploads/2018/01/image-not-found-scaled.png" class="img-fluid" alt="No image">
+              </div>
+            {% endfor %}
+          </div>
+          <div class="owl-carousel owl-theme mt-2" id="sync2">
+            {% for img in images %}
+              <div class="item">
+                <img src="{{ img.image.url }}" class="img-fluid" alt="Thumb">
+              </div>
+            {% endfor %}
+          </div>
         </div>
       </div>
-    {% endfor %}
-  {% else %}
-    <p>No reviews yet.</p>
-  {% endif %}
-
-  <hr>
-
-  <h4>Rooms in this Hotel ({{ rooms|length }})</h4>
-  {% if rooms %}
-    <div class="table-responsive">
-      <table class="table table-bordered">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Occupancy</th>
-            <th>Bed</th>
-            <th>Size</th>
-            <th>Price/Night</th>
-            <th>Refundable</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for room in rooms %}
-            <tr>
-              <td>{{ room.name }}</td>
-              <td>{{ room.get_room_type_display }}</td>
-              <td>{{ room.occupancy }}</td>
-              <td>{{ room.get_bed_type_display }}</td>
-              <td>{{ room.size }}</td>
-              <td>${{ room.price_per_night }}</td>
-              <td>{{ room.refundable|yesno:"Yes,No" }}</td>
-              <td>
-                {% if room.is_available %}
-                  <span class="badge bg-success">Available</span>
-                {% else %}
-                  <span class="badge bg-danger">Unavailable</span>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
     </div>
-  {% else %}
-    <p>No rooms have been added yet.</p>
-  {% endif %}
+
+    <!-- Middle: Hotel Details -->
+    <div class="col-xxl-5 box-col-6 order-xxl-0 order-1">
+      <div class="card">
+        <div class="card-body">
+          <div class="product-page-details">
+            <h3 class="f-w-600">{{ hotel.name }} <span class="text-warning">({{ hotel.stars }}★)</span></h3>
+          </div>
+          <div class="product-price">
+            {{ hotel.district }}, {{ hotel.province }} — {{ hotel.country }}
+          </div>
+          <hr>
+          <table class="product-page-width">
+            <tr><td><b>Email :</b></td><td>{{ hotel.email }}</td></tr>
+            <tr><td><b>Phone :</b></td><td>{{ hotel.phone_number }}</td></tr>
+            <tr><td><b>Website :</b></td><td>
+              {% if hotel.website %}
+                <a href="{{ hotel.website }}" target="_blank">{{ hotel.website }}</a>
+              {% else %}
+                <span class="text-muted">N/A</span>
+              {% endif %}
+            </td></tr>
+            <tr><td><b>Map :</b></td><td>
+              {% if hotel.map_url %}
+                <a href="{{ hotel.map_url }}" target="_blank">View on Map</a>
+              {% else %}
+                <span class="text-muted">N/A</span>
+              {% endif %}
+            </td></tr>
+            <tr><td><b>Address :</b></td><td>{{ hotel.address }}</td></tr>
+            <tr><td><b>Status :</b></td><td class="text-success">Active</td></tr>
+          </table>
+          <hr>
+          <div class="row">
+            <div class="col-md-4"><h5 class="f-w-600 product-title">Share It</h5></div>
+            <div class="col-md-8">
+              <ul class="product-social d-flex">
+                <li><a href="#"><i class="fa fa-facebook"></i></a></li>
+                <li><a href="#"><i class="fa fa-twitter"></i></a></li>
+                <li><a href="#"><i class="fa fa-instagram"></i></a></li>
+                <li><a href="#"><i class="fa fa-whatsapp"></i></a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Rooms Summary -->
+    <div class="col-xxl-3 col-md-6 box-col-12">
+      <div class="card">
+        <div class="card-body">
+          <h5 class="f-w-600">Rooms ({{ rooms|length }})</h5>
+          {% if rooms %}
+            <ul class="list-group">
+              {% for room in rooms %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  {{ room.name }} - ${{ room.price_per_night }}
+                  {% if room.is_available %}
+                    <span class="badge bg-success">Available</span>
+                  {% else %}
+                    <span class="badge bg-danger">Unavailable</span>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted">No rooms added yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs Section -->
+  <div class="card mt-3">
+    <div class="row product-page-main">
+      <div class="col-sm-12">
+        <ul class="nav nav-tabs border-tab nav-primary mb-0" role="tablist">
+          <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#desc">Description</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#reviews">Reviews</a></li>
+        </ul>
+        <div class="tab-content pt-3">
+          <div class="tab-pane fade show active" id="desc">
+            <p>{{ hotel.description }}</p>
+          </div>
+          <div class="tab-pane fade" id="reviews">
+            {% if reviews %}
+              {% for review in reviews %}
+                <div class="border rounded p-3 mb-2">
+                  <strong>{{ review.user.name }}</strong> ({{ review.rating }}★)
+                  <p class="mb-1 fw-bold">{{ review.title }}</p>
+                  <p>{{ review.review }}</p>
+                  <small class="text-muted">{{ review.created_at|date:"Y-m-d H:i" }}</small>
+                </div>
+              {% endfor %}
+            {% else %}
+              <p>No reviews yet.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}
