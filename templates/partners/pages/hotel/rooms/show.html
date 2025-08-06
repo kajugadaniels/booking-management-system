@@ -1,77 +1,193 @@
 {% extends 'layouts/partners.html' %}
+{% load static %}
 
 {% block content %}
+<div class="container-fluid">
+  <div class="row product-page-main p-0">
 
-<div class="container my-4">
-  <a href="{% url 'hotelPartner:getRooms' %}" class="btn btn-sm btn-light mb-3">&larr; Back to Rooms</a>
-
-  <h2>{{ room.name }}</h2>
-  <p class="text-muted">{{ room.description }}</p>
-
-  <div class="mb-3">
-    <strong>Hotel:</strong> {{ hotel.name }}<br>
-    <strong>Room Type:</strong> {{ room.get_room_type_display }}<br>
-    <strong>Bed Type:</strong> {{ room.get_bed_type_display }}<br>
-    <strong>Occupancy:</strong> {{ room.occupancy }} guest(s)<br>
-    <strong>Size:</strong> {{ room.size }}<br>
-    <strong>Price/Night:</strong> ${{ room.price_per_night }}<br>
-    <strong>Refundable:</strong> {{ room.refundable|yesno:"Yes,No" }}<br>
-    <strong>Status:</strong> 
-    {% if room.is_available %}
-      <span class="badge bg-success">Available</span>
-    {% else %}
-      <span class="badge bg-danger">Unavailable</span>
-    {% endif %}
-  </div>
-
-  <hr>
-
-  <h4>Room Images</h4>
-  {% if images %}
-    <div class="row">
-      {% for img in images %}
-        <div class="col-md-3 mb-3">
-          <img src="{{ img.image.url }}" class="img-fluid rounded shadow-sm" alt="{{ img.caption }}">
-          {% if img.caption %}
-            <small class="d-block text-muted mt-1">{{ img.caption }}</small>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
-  {% else %}
-    <p>No images uploaded.</p>
-  {% endif %}
-
-  <hr>
-
-  <h4>Amenities</h4>
-  {% if amenities %}
-    <ul>
-      {% for item in amenities %}
-        <li>{{ item.amenity.name }}</li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p>No amenities assigned.</p>
-  {% endif %}
-
-  <hr>
-
-  <h4>Reviews ({{ reviews|length }})</h4>
-  {% if reviews %}
-    {% for review in reviews %}
-      <div class="card mb-2">
+    <!-- Left: Room Image Carousel -->
+    <div class="col-xxl-4 col-md-6 box-col-6">
+      <div class="card">
         <div class="card-body">
-          <h6 class="card-title">{{ review.user.name }} - {{ review.rating }}★</h6>
-          <strong>{{ review.title }}</strong>
-          <p class="card-text">{{ review.review }}</p>
-          <small class="text-muted">{{ review.created_at|date:"Y-m-d H:i" }}</small>
+          <div class="product-slider owl-carousel owl-theme" id="sync1">
+            {% for img in images %}
+              <div class="item">
+                <img src="{{ img.image.url }}" class="img-fluid" alt="{{ img.caption }}">
+              </div>
+            {% empty %}
+              <div class="item">
+                <img src="https://salonlfc.com/wp-content/uploads/2018/01/image-not-found-scaled.png" class="img-fluid" alt="No image">
+              </div>
+            {% endfor %}
+          </div>
+          <div class="owl-carousel owl-theme mt-2" id="sync2">
+            {% for img in images %}
+              <div class="item">
+                <img src="{{ img.image.url }}" class="img-fluid" alt="Thumb">
+              </div>
+            {% endfor %}
+          </div>
         </div>
       </div>
-    {% endfor %}
-  {% else %}
-    <p>No reviews yet for this room.</p>
-  {% endif %}
+    </div>
+
+    <!-- Middle: Room Details -->
+    <div class="col-xxl-5 box-col-6 order-xxl-0 order-1">
+      <div class="card">
+        <div class="card-body">
+          <div class="product-page-details">
+            <h3 class="f-w-600">{{ room.name }}</h3>
+          </div>
+          <div class="product-price">
+            {{ hotel.name }} – {{ hotel.district }}, {{ hotel.province }}
+          </div>
+          <hr>
+          <table class="product-page-width">
+            <tr><td><b>Room Type :</b></td><td>{{ room.get_room_type_display }}</td></tr>
+            <tr><td><b>Bed Type :</b></td><td>{{ room.get_bed_type_display }}</td></tr>
+            <tr><td><b>Occupancy :</b></td><td>{{ room.occupancy }} guest(s)</td></tr>
+            <tr><td><b>Size :</b></td><td>{{ room.size }}</td></tr>
+            <tr><td><b>Price/Night :</b></td><td>${{ room.price_per_night }}</td></tr>
+            <tr><td><b>Refundable :</b></td><td>{{ room.refundable|yesno:"Yes,No" }}</td></tr>
+            <tr><td><b>Status :</b></td>
+              <td>
+                {% if room.is_available %}
+                  <span class="text-success">Available</span>
+                {% else %}
+                  <span class="text-danger">Unavailable</span>
+                {% endif %}
+              </td>
+            </tr>
+          </table>
+          <hr>
+          <div class="row">
+            <div class="col-md-4"><h5 class="f-w-600 product-title">Share Room</h5></div>
+            <div class="col-md-8">
+              <ul class="product-social d-flex">
+                <li><a href="#"><i class="fa fa-facebook"></i></a></li>
+                <li><a href="#"><i class="fa fa-twitter"></i></a></li>
+                <li><a href="#"><i class="fa fa-instagram"></i></a></li>
+                <li><a href="#"><i class="fa fa-whatsapp"></i></a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Hotel Reference -->
+    <div class="col-xxl-3 col-md-6 box-col-12">
+      <div class="card">
+        <div class="card-body">
+          <h5 class="f-w-600">Hotel Info</h5>
+          <ul class="list-group">
+            <li class="list-group-item">
+              <b>{{ hotel.name }}</b>
+            </li>
+            <li class="list-group-item">
+              Email: {{ hotel.email }}
+            </li>
+            <li class="list-group-item">
+              Phone: {{ hotel.phone_number }}
+            </li>
+            <li class="list-group-item">
+              <a href="{% url 'hotelPartner:showHotel' hotel.id %}" class="btn btn-sm btn-outline-primary mt-2">
+                View Hotel
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Tabs Section -->
+  <div class="card mt-3">
+    <div class="row product-page-main">
+      <div class="col-sm-12">
+        <ul class="nav nav-tabs border-tab nav-primary mb-0" role="tablist">
+          <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#desc">Description</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#amenities">Amenities</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#reviews">Reviews</a></li>
+        </ul>
+        <div class="tab-content pt-3">
+
+          <div class="tab-pane fade show active" id="desc">
+            <p>{{ room.description|safe }}</p>
+          </div>
+
+          <div class="tab-pane fade" id="amenities">
+            {% if amenities %}
+              <div class="row">
+                {% for item in amenities %}
+                  <div class="col-md-3 mb-2">
+                    <span class="badge bg-light text-dark border border-secondary w-100 py-2 px-3 d-inline-block text-start">
+                      {{ item.amenity.name }}
+                    </span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p>No amenities assigned.</p>
+            {% endif %}
+          </div>
+
+          <div class="tab-pane fade" id="reviews">
+            {% if reviews %}
+              {% for review in reviews %}
+                <div class="border rounded p-3 mb-2">
+                  <strong>{{ review.user.name }}</strong> ({{ review.rating }}★)
+                  <p class="mb-1 fw-bold">{{ review.title }}</p>
+                  <p>{{ review.review }}</p>
+                  <small class="text-muted">{{ review.created_at|date:"Y-m-d H:i" }}</small>
+                </div>
+              {% endfor %}
+            {% else %}
+              <p>No reviews yet for this room.</p>
+            {% endif %}
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
+<!-- Owl Carousel Assets (if not already included globally) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/assets/owl.carousel.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/owl.carousel.min.js"></script>
+
+<script>
+  $(document).ready(function () {
+    var sync1 = $("#sync1");
+    var sync2 = $("#sync2");
+
+    sync1.owlCarousel({
+      items: 1,
+      slideSpeed: 1000,
+      nav: false,
+      autoplay: true,
+      dots: false,
+      loop: true,
+      responsiveRefreshRate: 200
+    });
+
+    sync2.owlCarousel({
+      items: 4,
+      dots: false,
+      nav: false,
+      smartSpeed: 200,
+      slideSpeed: 500,
+      slideBy: 4,
+      responsiveRefreshRate: 100
+    });
+
+    sync2.on("click", ".owl-item", function (e) {
+      e.preventDefault();
+      const index = $(this).index();
+      sync1.trigger("to.owl.carousel", [index, 300, true]);
+    });
+  });
+</script>
 {% endblock %}
