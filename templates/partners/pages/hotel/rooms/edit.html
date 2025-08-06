@@ -1,92 +1,161 @@
 {% extends 'layouts/partners.html' %}
+{% load static %}
 
 {% block content %}
-
-<div class="container my-4">
-  <a href="{% url 'hotelPartner:showRoom' room.id %}" class="btn btn-sm btn-light mb-3">&larr; Back to Room</a>
-
-  <h2>Edit Room: {{ room.name }}</h2>
+<div class="container-fluid mt-4">
+  <a href="{% url 'hotelPartner:getRooms' %}" class="btn btn-sm btn-light mb-3">&larr; Back to Rooms</a>
+  <h3 class="mb-4">Edit Room - {{ room.name }}</h3>
 
   <form method="POST" enctype="multipart/form-data">
     {% csrf_token %}
 
-    <h4>Room Information</h4>
-    {{ form.as_p }}
-
-    <hr>
-    <h4>Room Images</h4>
-    {{ image_formset.management_form }}
-    <div id="image-formset-container">
-      {% for form in image_formset %}
-        <div class="border p-3 mb-2">
-          <div class="row">
-            <div class="col-md-6">
-              {{ form.image.label_tag }} {{ form.image }}
-              {% if form.instance.image %}
-                <img src="{{ form.instance.image.url }}" class="img-fluid mt-2 rounded" style="max-width: 120px;">
+    <!-- 🛏️ Room Details -->
+    <div class="card p-4 mb-4">
+      <h5>Room Information</h5>
+      <div class="row g-3">
+        {% for field in form %}
+          {% if field.name == "description" %}
+            <div class="col-md-12">
+              <label class="form-label">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger small">{{ field.errors|striptags }}</div>
               {% endif %}
             </div>
-            <div class="col-md-6">
-              {{ form.caption.label_tag }} {{ form.caption }}
-              {% if form.DELETE %}
-                <div class="form-check mt-2">
-                  {{ form.DELETE }} <label class="form-check-label">Delete</label>
-                </div>
+          {% else %}
+            <div class="col-md-4">
+              <label class="form-label">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger small">{{ field.errors|striptags }}</div>
               {% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- 🖼️ Existing Room Images -->
+    {% if existing_images %}
+    <div class="card p-4 mb-4">
+      <h5>Existing Room Images</h5>
+      <div class="row">
+        {% for img in existing_images %}
+          <div class="col-md-3 text-center mb-3">
+            <img src="{{ img.image.url }}" class="img-fluid rounded mb-2" alt="Room Image">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="delete_images" value="{{ img.id }}" id="delete-img-{{ img.id }}">
+              <label class="form-check-label text-danger" for="delete-img-{{ img.id }}">
+                Delete
+              </label>
             </div>
           </div>
-        </div>
-      {% endfor %}
+        {% endfor %}
+      </div>
     </div>
-    <button type="button" class="btn btn-outline-secondary" id="add-image-form">+ Add Image</button>
+    {% endif %}
 
-    <hr>
-    <h4>Room Amenities</h4>
-    {{ amenity_formset.management_form }}
-    <div id="amenity-formset-container">
-      {% for form in amenity_formset %}
-        <div class="border p-3 mb-2">
-          {{ form.as_p }}
-        </div>
-      {% endfor %}
+    <!-- 🖼️ Upload New Room Images -->
+    <div class="card p-4 mb-4">
+      <h5>Upload New Room Images</h5>
+      {{ image_formset.management_form }}
+      <div class="dropzone" id="roomImageDropzone"></div>
+      <div id="image-input-container" style="display: none;"></div>
     </div>
-    <button type="button" class="btn btn-outline-secondary" id="add-amenity-form">+ Add Amenity</button>
 
-    <hr>
-    <button type="submit" class="btn btn-primary">Update Room</button>
+    <!-- 🛎️ Room Amenities -->
+    <div class="card p-4 mb-4">
+      <h5>Select Amenities</h5>
+      {{ amenity_formset.management_form }}
+      <div class="row g-2">
+        {% for amenity in amenity_formset.empty_form.fields.amenity.queryset %}
+          <div class="col-md-3">
+            <label class="form-check-label d-flex align-items-center">
+              <input type="checkbox" name="amenities" value="{{ amenity.id }}" class="form-check-input me-2"
+                {% if amenity.id in selected_amenities %}checked{% endif %}>
+              {{ amenity.name }}
+            </label>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="text-end">
+      <button type="submit" class="btn btn-primary">Update Room</button>
+    </div>
   </form>
 </div>
 
+<!-- ✅ DropzoneJS -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.js"></script>
+
+<!-- ✅ CKEditor -->
+<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    function setupFormset(buttonId, containerId, prefix) {
-      const addBtn = document.getElementById(buttonId);
-      const container = document.getElementById(containerId);
-      const totalForms = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
-
-      addBtn.addEventListener('click', () => {
-        const index = parseInt(totalForms.value);
-        const originalForm = container.querySelector('.border');
-        const newForm = originalForm.cloneNode(true);
-
-        // Clear inputs
-        newForm.querySelectorAll('input, select, textarea').forEach(el => {
-          if (el.type === 'checkbox') el.checked = false;
-          else el.value = '';
-        });
-
-        // Replace form indexes
-        const regex = new RegExp(`${prefix}-\\d+`, 'g');
-        newForm.innerHTML = newForm.innerHTML.replace(regex, `${prefix}-${index}`);
-
-        container.appendChild(newForm);
-        totalForms.value = index + 1;
-      });
+    if (document.getElementById('id_description')) {
+      CKEDITOR.replace('id_description');
     }
-
-    setupFormset('add-image-form', 'image-formset-container', 'images');
-    setupFormset('add-amenity-form', 'amenity-formset-container', 'amenities');
   });
 </script>
 
+<!-- ✅ Dropzone Logic -->
+<script>
+  Dropzone.autoDiscover = false;
+
+  const dropzone = new Dropzone("#roomImageDropzone", {
+    url: "#",
+    autoProcessQueue: false,
+    uploadMultiple: true,
+    addRemoveLinks: true,
+    maxFilesize: 5,
+    acceptedFiles: 'image/*',
+    parallelUploads: 10,
+    dictDefaultMessage: "Drop new room images here or click to upload",
+    init: function () {
+      this.on("addedfile", function (file) {
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          const base64Data = event.target.result;
+          const index = document.querySelectorAll('#image-input-container input[type="hidden"]').length;
+
+          const wrapper = document.createElement('div');
+          wrapper.classList.add('mb-2');
+
+          const imgInput = document.createElement('input');
+          imgInput.type = 'hidden';
+          imgInput.name = `images-${index}-base64`;
+          imgInput.value = base64Data;
+
+          const captionInput = document.createElement('input');
+          captionInput.type = 'text';
+          captionInput.name = `images-${index}-caption`;
+          captionInput.placeholder = 'Enter caption';
+          captionInput.className = 'form-control mt-1';
+
+          wrapper.appendChild(imgInput);
+          wrapper.appendChild(captionInput);
+
+          document.getElementById('image-input-container').appendChild(wrapper);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      this.on("removedfile", function () {
+        // Optional cleanup logic
+      });
+    }
+  });
+</script>
+
+<style>
+  .dropzone {
+    border: 2px dashed #0d6efd;
+    padding: 2rem;
+    border-radius: 10px;
+    background-color: #f8f9fa;
+    text-align: center;
+  }
+</style>
 {% endblock %}
