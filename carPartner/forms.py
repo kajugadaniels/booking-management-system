@@ -1,5 +1,6 @@
 from django import forms
 from car.models import *
+from ckeditor.widgets import CKEditorWidget
 from django.forms import inlineformset_factory
 
 class CarForm(forms.ModelForm):
@@ -25,7 +26,7 @@ class CarForm(forms.ModelForm):
             'engine_capacity': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1'}),
             'mileage': forms.NumberInput(attrs={'class': 'form-control'}),
             'price_per_day': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'description': CKEditorWidget(),
             'is_available': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 

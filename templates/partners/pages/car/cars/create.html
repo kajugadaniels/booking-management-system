@@ -6,89 +6,98 @@
   <h3 class="mb-4">Add New Car</h3>
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
+    
+    <!-- Basic Car Info -->
     <div class="card p-4 mb-4">
-      <h5>Basic Details</h5>
+      <h5>Car Information</h5>
       <div class="row g-3">
         {% for field in form %}
-        <div class="col-md-6">
-          <label>{{ field.label }}</label>
-          {{ field }}
-          {% if field.errors %}
-            <div class="text-danger">{{ field.errors|striptags }}</div>
+          {% if field.name != 'description' %}
+            <div class="col-md-3">
+              <label>{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
           {% endif %}
-        </div>
         {% endfor %}
       </div>
     </div>
 
+    <!-- Description with CKEditor -->
     <div class="card p-4 mb-4">
-      <h5>Images</h5>
-      {{ image_formset.management_form }}
-      <div id="images-formset">
-        {% for subform in image_formset.forms %}
-          <div class="row g-3 align-items-end mb-3">
-            <div class="col-md-5">{{ subform.image.label_tag }} {{ subform.image }}</div>
-            <div class="col-md-5">{{ subform.caption.label_tag }} {{ subform.caption }}</div>
-            <div class="col-md-2">
-              {% if subform.instance.pk %}
-                {{ subform.DELETE }} <label>Delete</label>
-              {% endif %}
-            </div>
+      <h5>Description</h5>
+      <div class="form-group">
+        {{ form.description }}
+        {% if form.description.errors %}
+          <div class="text-danger">{{ form.description.errors|striptags }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Features as checkboxes -->
+    <div class="card p-4 mb-4">
+      <h5>Select Features</h5>
+      <div class="row g-3">
+        {% for feature in feature_formset.queryset %}
+          <div class="col-md-3 form-check">
+            <input class="form-check-input" type="checkbox" name="features-{{ forloop.counter0 }}-feature" value="{{ feature.pk }}" id="feature{{ feature.pk }}">
+            <label class="form-check-label" for="feature{{ feature.pk }}">
+              {{ feature.name }}
+            </label>
           </div>
         {% endfor %}
       </div>
-      <button type="button" class="btn btn-outline-secondary" onclick="addForm('images')">+ Add Image</button>
+      <input type="hidden" name="features-TOTAL_FORMS" value="{{ feature_formset.total_form_count }}">
+      <input type="hidden" name="features-INITIAL_FORMS" value="{{ feature_formset.initial_form_count }}">
+      <input type="hidden" name="features-MIN_NUM_FORMS" value="0">
+      <input type="hidden" name="features-MAX_NUM_FORMS" value="1000">
     </div>
 
+    <!-- Image Uploads with Dropzone -->
     <div class="card p-4 mb-4">
-      <h5>Features</h5>
-      {{ feature_formset.management_form }}
-      <div id="features-formset">
-        {% for subform in feature_formset.forms %}
-          <div class="row g-3 align-items-end mb-3">
-            <div class="col-md-10">{{ subform.feature.label_tag }} {{ subform.feature }}</div>
-            <div class="col-md-2">
-              {% if subform.instance.pk %}
-                {{ subform.DELETE }} <label>Delete</label>
-              {% endif %}
-            </div>
-          </div>
-        {% endfor %}
-      </div>
-      <button type="button" class="btn btn-outline-secondary" onclick="addForm('features')">+ Add Feature</button>
+      <h5>Upload Car Images</h5>
+      <div class="dropzone" id="carImageDropzone"></div>
     </div>
 
-    <button type="submit" class="btn btn-primary">Save Car</button>
+    <button type="submit" class="btn btn-primary mt-3">Save Car</button>
   </form>
 </div>
 
+<!-- Dropzone & Select2 & CKEditor Scripts -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/min/dropzone.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/min/dropzone.min.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/css/select2.min.css" rel="stylesheet"/>
+
+<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
+
 <script>
-  // Initialize select2 on dynamic selects
-  function initSelect2() {
-    document.querySelectorAll('.select2').forEach(el => {
-      $(el).select2({ width: '100%' });
-    });
-  }
-  document.addEventListener('DOMContentLoaded', initSelect2);
+  // Initialize CKEditor
+  document.addEventListener("DOMContentLoaded", function () {
+    CKEDITOR.replace('{{ form.description.id_for_label }}');
+    $('.select2').select2({ width: '100%' });
+  });
 
-  // Generic formset adder
-  function addForm(prefix) {
-    const total = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
-    let count = parseInt(total.value);
-    const emptyRow = document.getElementById(`${prefix}-empty-form`).innerHTML.replace(/__prefix__/g, count);
-    document.getElementById(`${prefix}-formset`).insertAdjacentHTML('beforeend', emptyRow);
-    total.value = count + 1;
-    initSelect2();
-  }
+  // Configure Dropzone
+  Dropzone.autoDiscover = false;
+  const myDropzone = new Dropzone("#carImageDropzone", {
+    url: "{% url 'carPartner:uploadCarImage' %}", // Use your AJAX image upload URL
+    maxFiles: 10,
+    acceptedFiles: 'image/*',
+    addRemoveLinks: true,
+    dictDefaultMessage: "Drop images here or click to upload",
+    headers: {
+      'X-CSRFToken': '{{ csrf_token }}'
+    },
+    success: function(file, response) {
+      // Optionally store reference to the uploaded file
+    },
+    removedfile: function(file) {
+      file.previewElement.remove();
+    }
+  });
 </script>
-
-<!-- Hidden empty templates -->
-<div id="images-empty-form" style="display:none;">
-  {{ image_formset.empty_form.as_p|safe }}
-</div>
-<div id="features-empty-form" style="display:none;">
-  {{ feature_formset.empty_form.as_p|safe }}
-</div>
 {% endblock %}
