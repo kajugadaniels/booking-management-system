@@ -10,6 +10,7 @@ urlpatterns = [
 
     path('cars/', getCars, name="getCars"),
     path('car/add/', addCar, name="addCar"),
+    path('cars/<int:car_id>/', showCar, name='showCar'),
     path('car/<int:car_id>/edit/', editCar, name="editCar"),
     path('car/<int:car_id>/delete/', deleteCar, name="deleteCar"),
 
