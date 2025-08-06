@@ -1,3 +1,7 @@
+import io
+import uuid
+import base64
+from PIL import Image
 from hotel.models import *
 from partner.models import *
 from payment.models import *
@@ -5,6 +9,7 @@ from hotelPartner.forms import *
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.core.paginator import Paginator
+from django.core.files.base import ContentFile
 from partner.decorators import hotel_partner_required
 from django.shortcuts import render, redirect, get_object_or_404
 
@@ -76,18 +81,42 @@ def getHotels(request):
 def addHotel(request):
     """
     Allow logged-in hotel partners to add a new hotel
-    with optional image uploads using formsets.
+    with optional image uploads using base64.
     """
     if request.method == 'POST':
         form = HotelForm(request.POST)
         form.instance.partner = request.user
 
-        formset = HotelImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
+        image_formset = HotelImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
 
-        if form.is_valid() and formset.is_valid():
+        if form.is_valid():
             hotel = form.save()
-            formset.instance = hotel
-            formset.save()
+            image_formset.instance = hotel
+            image_formset.save()
+
+            # ✅ Handle base64 images from JS Dropzone
+            for name, value in request.POST.items():
+                if name.startswith('images-') and name.endswith('-base64'):
+                    try:
+                        if ';base64,' not in value:
+                            continue
+                        format, imgstr = value.split(';base64,')
+                        ext = format.split('/')[-1].strip().lower()
+                        if ext not in ['jpg', 'jpeg', 'png', 'webp']:
+                            continue
+
+                        decoded = base64.b64decode(imgstr)
+                        img_io = io.BytesIO(decoded)
+                        img_io.seek(0)
+                        Image.open(img_io).verify()
+
+                        img_file = ContentFile(decoded, name=f'hotel_image_{uuid.uuid4()}.{ext}')
+                        caption = request.POST.get(name.replace('-base64', '-caption'), '')
+
+                        HotelImage.objects.create(hotel=hotel, image=img_file, caption=caption)
+                    except Exception as e:
+                        print(f"⚠️ Invalid image skipped: {e}")
+                        continue
 
             messages.success(request, "Hotel added successfully.")
             return redirect('hotelPartner:getHotels')
@@ -95,11 +124,11 @@ def addHotel(request):
             messages.error(request, "Please correct the errors below.")
     else:
         form = HotelForm()
-        formset = HotelImageFormSet(prefix='images')
+        image_formset = HotelImageFormSet(prefix='images')
 
     context = {
         'form': form,
-        'image_formset': formset,
+        'image_formset': image_formset,
     }
 
     return render(request, 'partners/pages/hotel/hotels/create.html', context)
