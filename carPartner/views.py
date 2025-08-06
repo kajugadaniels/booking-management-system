@@ -146,7 +146,7 @@ def showCar(request, car_id):
     return render(request, 'partners/pages/car/cars/show.html', context)
 
 @car_owner_required
-def editCar(request):
+def editCar(request, car_id):
     return render(request, 'partners/pages/car/cars/edit.html')
 
 @car_owner_required
