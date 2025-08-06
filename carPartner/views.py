@@ -178,7 +178,66 @@ def showCar(request, car_id):
 
 @car_owner_required
 def editCar(request, car_id):
-    return render(request, 'partners/pages/car/cars/edit.html')
+    """
+    Edit and update a Car belonging to the logged-in partner,
+    including updating features and images.
+    """
+    car = get_object_or_404(Car, pk=car_id, partner=request.user)
+
+    if request.method == 'POST':
+        form = CarForm(request.POST, request.FILES, instance=car)
+        img_fs = CarImageFormSet(request.POST, request.FILES, instance=car, prefix='images')
+        feat_fs = CarFeatureFormSet(request.POST, instance=car, prefix='features')
+
+        if form.is_valid() and feat_fs.is_valid():
+            car = form.save()
+            feat_fs.save()
+
+            # Clear old images if user has deleted some (handled by formset)
+            img_fs.save()
+
+            # Handle new Dropzone base64 images
+            for name, value in request.POST.items():
+                if name.startswith('images-') and name.endswith('-base64'):
+                    try:
+                        if ';base64,' not in value:
+                            continue
+
+                        format, imgstr = value.split(';base64,')
+                        ext = format.split('/')[-1].strip().lower()
+
+                        if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                            continue
+
+                        decoded = base64.b64decode(imgstr)
+                        img_io = io.BytesIO(decoded)
+                        img_io.seek(0)
+                        Image.open(img_io).verify()
+
+                        img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
+                        CarImage.objects.create(car=car, image=img_data)
+
+                    except Exception as e:
+                        print(f"⚠️ Skipped invalid image: {e}")
+                        continue
+
+            messages.success(request, "Car updated successfully.")
+            return redirect('carPartner:showCar', car_id=car.id)
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = CarForm(instance=car)
+        img_fs = CarImageFormSet(instance=car, prefix='images')
+        feat_fs = CarFeatureFormSet(instance=car, prefix='features')
+
+    context = {
+        'form': form,
+        'image_formset': img_fs,
+        'feature_formset': feat_fs,
+        'car': car,
+    }
+
+    return render(request, 'partners/pages/car/cars/edit.html', context)
 
 @car_owner_required
 def deleteCar(request, car_id):
