@@ -167,7 +167,7 @@ CORS_ALLOW_ALL_ORIGINS = True
 AUTH_USER_MODEL = 'account.User'
 
 # Email Backend Configuration
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 EMAIL_USE_TLS = False  # Local mail doesn't use TLS
 EMAIL_PORT = 25
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
