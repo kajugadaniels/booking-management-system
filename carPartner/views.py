@@ -73,37 +73,44 @@ def getCars(request):
 @car_owner_required
 def addCar(request):
     """
-    Create a new Car, auto-assigning the logged-in Partner,
-    plus dynamic images & features via inline formsets.
+    Create new Car with advanced image uploader and checkbox features.
     """
+    features = Feature.objects.all()
+
     if request.method == 'POST':
         form = CarForm(request.POST, request.FILES)
-        # assign partner so Model.clean() won't see None
         form.instance.partner = request.user
 
-        img_fs = CarImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
-        feat_fs = CarFeatureFormSet(request.POST, instance=form.instance, prefix='features')
+        image_formset = CarImageFormSet(
+            request.POST, request.FILES,
+            queryset=CarImage.objects.none()
+        )
 
-        if form.is_valid() and img_fs.is_valid() and feat_fs.is_valid():
-            car = form.save()  # partner already set
-            img_fs.instance = car
-            img_fs.save()
-            feat_fs.instance = car
-            feat_fs.save()
+        selected_feature_ids = request.POST.getlist('features')
 
-            messages.success(request, "Car created successfully!")
+        if form.is_valid() and image_formset.is_valid():
+            car = form.save()
+            for feature_id in selected_feature_ids:
+                CarFeature.objects.create(car=car, feature_id=feature_id)
+
+            for image_form in image_formset:
+                if image_form.cleaned_data and not image_form.cleaned_data.get('DELETE'):
+                    image = image_form.save(commit=False)
+                    image.car = car
+                    image.save()
+
+            messages.success(request, "Car added successfully.")
             return redirect('carPartner:getCars')
         else:
-            messages.error(request, "Please correct the errors below.")
+            messages.error(request, "Fix the form errors below.")
     else:
         form = CarForm()
-        img_fs = CarImageFormSet(prefix='images')
-        feat_fs = CarFeatureFormSet(prefix='features')
+        image_formset = CarImageFormSet(queryset=CarImage.objects.none())
 
     context = {
         'form': form,
-        'image_formset': img_fs,
-        'feature_formset': feat_fs,
+        'image_formset': image_formset,
+        'features': Feature.objects.all(),
     }
 
     return render(request, 'partners/pages/car/cars/create.html', context)
