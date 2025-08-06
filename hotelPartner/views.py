@@ -10,7 +10,50 @@ from django.shortcuts import render, redirect, get_object_or_404
 
 @hotel_partner_required
 def dashboard(request):
-    return render(request, 'partners/pages/hotel/dashboard.html')
+    """
+    Hotel partner dashboard: show stats, recent bookings, revenue, and feedback overview.
+    """
+    partner = request.user
+
+    # Query hotel assets
+    hotels = Hotel.objects.filter(partner=partner)
+    rooms = HotelRoom.objects.filter(hotel__partner=partner)
+    bookings = RoomBooking.objects.filter(room__hotel__partner=partner)
+    payments = RoomPayment.objects.filter(booking__room__hotel__partner=partner, status='success')
+
+    total_hotels = hotels.count()
+    total_rooms = rooms.count()
+    total_bookings = bookings.count()
+    total_reviews = HotelReview.objects.filter(hotel__partner=partner).count()
+    total_room_reviews = RoomReview.objects.filter(room__hotel__partner=partner).count()
+    total_revenue = payments.aggregate(total=models.Sum('booking__total_price'))['total'] or 0
+
+    recent_bookings = bookings.select_related('room', 'user').order_by('-created_at')[:5]
+    recent_reviews = HotelReview.objects.filter(hotel__partner=partner).select_related('hotel', 'user').order_by('-created_at')[:5]
+
+    # Optional: monthly booking count (for chart)
+    from django.db.models.functions import TruncMonth
+    monthly_stats = (
+        bookings.annotate(month=TruncMonth('created_at'))
+                .values('month')
+                .annotate(count=models.Count('id'))
+                .order_by('month')
+    )
+
+    context = {
+        'total_hotels': total_hotels,
+        'total_rooms': total_rooms,
+        'total_bookings': total_bookings,
+        'total_reviews': total_reviews,
+        'total_room_reviews': total_room_reviews,
+        'total_revenue': total_revenue,
+        'recent_bookings': recent_bookings,
+        'recent_reviews': recent_reviews,
+        'monthly_stats': monthly_stats,
+    }
+
+    return render(request, 'partners/pages/hotel/dashboard.html', context)
+
 
 @hotel_partner_required
 def getHotels(request):
