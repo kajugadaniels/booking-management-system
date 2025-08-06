@@ -157,7 +157,7 @@ def showHotel(request, hotel_id):
 @hotel_partner_required
 def editHotel(request, hotel_id):
     """
-    Allow hotel partners to edit hotel details and manage hotel images.
+    Edit a hotel, update text fields and manage image uploads (including base64 drag & drop).
     """
     hotel = get_object_or_404(Hotel, pk=hotel_id, partner=request.user)
 
@@ -168,6 +168,34 @@ def editHotel(request, hotel_id):
         if form.is_valid() and formset.is_valid():
             form.save()
             formset.save()
+
+            # ✅ Handle deleted image IDs (from JavaScript)
+            to_delete = request.POST.getlist('deleted_images[]')
+            if to_delete:
+                HotelImage.objects.filter(id__in=to_delete, hotel=hotel).delete()
+
+            # ✅ Handle base64 images
+            for name, value in request.POST.items():
+                if name.startswith('images-') and name.endswith('-base64'):
+                    try:
+                        if ';base64,' not in value:
+                            continue
+                        format, imgstr = value.split(';base64,')
+                        ext = format.split('/')[-1].strip().lower()
+                        if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                            continue
+
+                        decoded = base64.b64decode(imgstr)
+                        img_io = io.BytesIO(decoded)
+                        img_io.seek(0)
+                        Image.open(img_io).verify()
+
+                        img_data = ContentFile(decoded, name=f'hotel_image_{uuid.uuid4()}.{ext}')
+                        HotelImage.objects.create(hotel=hotel, image=img_data)
+
+                    except Exception as e:
+                        print(f"⚠️ Skipping invalid hotel image: {e}")
+                        continue
 
             messages.success(request, "Hotel updated successfully.")
             return redirect('hotelPartner:showHotel', hotel_id=hotel.id)
@@ -181,6 +209,7 @@ def editHotel(request, hotel_id):
         'form': form,
         'image_formset': formset,
         'hotel': hotel,
+        'existing_images': hotel.images.all(),
     }
 
     return render(request, 'partners/pages/hotel/hotels/edit.html', context)
