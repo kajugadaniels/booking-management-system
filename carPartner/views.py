@@ -51,10 +51,16 @@ def dashboard(request):
 def getCars(request):
     """
     List all cars belonging to the logged-in Car Owner partner,
-    with pagination.
+    with pagination and prefetched first image.
     """
-    qs = Car.objects.filter(partner=request.user).order_by('-created_at')
-    paginator = Paginator(qs, 10)  # Show 10 cars per page
+    qs = (
+        Car.objects
+        .filter(partner=request.user)
+        .prefetch_related('images')
+        .order_by('-created_at')
+    )
+
+    paginator = Paginator(qs, 10)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
