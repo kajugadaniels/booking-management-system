@@ -17,7 +17,7 @@
               <label class="form-label">{{ field.label }}</label>
               {{ field }}
             </div>
-          {% elif field.name in "body engine_capacity mileage price_per_day"|split:" " %}
+          {% elif field.name == "body" or field.name == "engine_capacity" or field.name == "mileage" or field.name == "price_per_day" %}
             <div class="col-md-2">
               <label class="form-label">{{ field.label }}</label>
               {{ field }}
