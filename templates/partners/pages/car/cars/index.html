@@ -1,100 +1,101 @@
 {% extends 'layouts/partners.html' %}
-
+{% load static %}
+{% load humanize %}
 {% block content %}
-<div class="container-fluid mt-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3>Your Cars</h3>
-    <a href="{% url 'carPartner:addCar' %}" class="btn btn-primary">
-      <i class="fa fa-plus me-1"></i> Add New Car
-    </a>
-  </div>
 
-  <table class="table table-hover table-striped">
-    <thead class="table-light">
-      <tr>
-        <th>Image</th>
-        <th>Name</th>
-        <th>Brand</th>
-        <th>Type</th>
-        <th>Price/Day</th>
-        <th>Status</th>
-        <th class="text-end">Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for car in page_obj %}
-        <tr>
-          <td style="width: 100px;">
-            {% if car.images.all %}
-              <img src="{{ car.images.first.image.url }}" alt="{{ car.name }}" class="img-thumbnail" style="max-width: 100px;">
-            {% else %}
-              <span class="text-muted">No Image</span>
-            {% endif %}
-          </td>
-          <td>{{ car.name }}</td>
-          <td>{{ car.car_brand.name }}</td>
-          <td>{{ car.car_type.name }}</td>
-          <td>${{ car.price_per_day }}</td>
-          <td>
-            {% if car.is_available %}
-              <span class="badge bg-success">Available</span>
-            {% else %}
-              <span class="badge bg-secondary">Unavailable</span>
-            {% endif %}
-          </td>
-          <td class="text-end">
-            <a href="{% url 'carPartner:showCar' car.id %}" class="btn btn-sm btn-outline-primary me-1">View</a>
-            <a href="{% url 'carPartner:editCar' car.id %}" class="btn btn-sm btn-outline-secondary me-1">Edit</a>
-            <a
-                href="{% url 'carPartner:deleteCar' car.id %}"
-                class="btn btn-sm btn-outline-danger"
-                onclick="return confirm('⚠️ Are you sure you want to delete “{{ car.name }}”? This action cannot be undone.');"
-            >
-                Delete
-            </a>
-          </td>
-        </tr>
-      {% empty %}
-        <tr>
-          <td colspan="7" class="text-center py-4">
-            You haven’t added any cars yet. <a href="{% url 'carPartner:addCar' %}">Create one now.</a>
-          </td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  {# Pagination controls #}
-  {% if page_obj.has_other_pages %}
-    <nav aria-label="Cars pagination">
-      <ul class="pagination justify-content-center">
-        {% if page_obj.has_previous %}
-          <li class="page-item">
-            <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Previous">
-              &laquo;
-            </a>
-          </li>
-        {% else %}
-          <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
-        {% endif %}
-
-        {% for num in page_obj.paginator.page_range %}
-          <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-            <a class="page-link" href="?page={{ num }}">{{ num }}</a>
-          </li>
-        {% endfor %}
-
-        {% if page_obj.has_next %}
-          <li class="page-item">
-            <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Next">
-              &raquo;
-            </a>
-          </li>
-        {% else %}
-          <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
-        {% endif %}
-      </ul>
-    </nav>
-  {% endif %}
+<div class="container-fluid product-wrapper">
+    <div class="product-grid">
+        <div class="feature-products">
+            <div class="row">
+                <div class="list-product-header">
+                    <div class="d-flex justify-content-between">
+                        <h4>
+                            Your Cars
+                        </h4>
+                        <a class="btn btn-primary" href="{% url 'carPartner:addCar' %}">
+                            <i class="fa fa-plus"></i> 
+                            Add New Car
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="product-wrapper-grid">
+            <div class="row">
+                {% for car in page_obj %}
+                    <div class="col-xl-3 col-sm-6 xl-4">
+                        <div class="card">
+                            <div class="product-box">
+                                <div class="product-img">
+                                    {% if car.images.all %}
+                                        <img src="{{ car.images.first.image.url }}" alt="{{ car.name }}" class="img-fluid">
+                                    {% else %}
+                                        <span class="text-muted">No Image</span>
+                                    {% endif %}
+                                    <div class="product-hover">
+                                        <ul>
+                                            <li>
+                                                <a href="{% url 'carPartner:showCar' car.id %}">
+                                                    <i class="icon-eye"></i>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="{% url 'carPartner:editCar' car.id %}">
+                                                    <i class="icon-ruler-pencil"></i>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a
+                                                    href="{% url 'carPartner:deleteCar' car.id %}"
+                                                    onclick="return confirm('⚠️ Are you sure you want to delete “{{ car.name }}”? This action cannot be undone.');"
+                                                >
+                                                    <i class="icon-trash"></i>
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="product-details">
+                                    <div class="d-flex mb-3">
+                                        <div class="col-md-4">
+                                            <i class="icon-car"></i>
+                                            {{ car.car_brand.name }}
+                                        </div>
+                                        <div class="col-md-4">
+                                            <i class="fa fa-gear"></i>
+                                            {{ car.car_type.name }}
+                                        </div>
+                                        <div class="col-md-4">
+                                            <i class="fa fa-diamond"></i>
+                                            {% if car.is_available %}
+                                                <span class="badge bg-success text-white">Available</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary text-white">Unavailable</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <a href="{% url 'carPartner:showCar' car.id %}" class="mb-3">
+                                        <h4 style="font-size: 18px;">
+                                            {{ car.name }}
+                                        </h4>
+                                    </a>
+                                    <div class="product-price" style="font-size: 14px;">
+                                        {{ car.price_per_day }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="col-xl-3 col-sm-6 xl-4">
+                        <p class="text-center py-4">
+                            You haven’t added any cars yet. <a href="{% url 'carPartner:addCar' %}">Create one now.</a>
+                        </p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
 </div>
+
 {% endblock %}
