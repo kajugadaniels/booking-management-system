@@ -3,97 +3,132 @@
 
 {% block content %}
 <div class="container-fluid mt-4">
-  <h2>Edit Car: {{ car.name }}</h2>
-
-  {# Global messages #}
-  {% if messages %}
-    {% for message in messages %}
-      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-      </div>
-    {% endfor %}
-  {% endif %}
-
-  <form method="POST" enctype="multipart/form-data">
+  <h3 class="mb-4">Edit Car - {{ car.name }}</h3>
+  <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
 
-    {# Non-field errors for main form #}
-    {% if form.non_field_errors %}
-      <ul class="alert alert-danger">
-        {% for err in form.non_field_errors %}
-          <li>{{ err }}</li>
+    <!-- Car Details -->
+    <div class="card p-4 mb-4">
+      <h5>Basic Car Information</h5>
+      <div class="row g-3">
+        {% for field in form %}
+          {% if field.name == "description" %}
+            <div class="col-md-12">
+              <label class="form-label">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger small">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+          {% elif field.name in "body engine_capacity mileage price_per_day".split %}
+            <div class="col-md-2">
+              <label class="form-label">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger small">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+          {% else %}
+            <div class="col-md-4">
+              <label class="form-label">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger small">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+          {% endif %}
         {% endfor %}
-      </ul>
-    {% endif %}
-
-    <div class="row g-3">
-      {% for field in form.visible_fields %}
-        <div class="col-md-6">
-          <label class="form-label">{{ field.label }}</label>
-          {{ field }}
-          {% if field.help_text %}
-            <small class="form-text text-muted">{{ field.help_text }}</small>
-          {% endif %}
-          {% if field.errors %}
-            <div class="text-danger">{{ field.errors|first }}</div>
-          {% endif %}
-        </div>
-      {% endfor %}
+      </div>
     </div>
 
-    <hr>
-
-    <h4>Images</h4>
-    {{ image_formset.management_form }}
-    {% if image_formset.non_form_errors %}
-      <div class="alert alert-danger">{{ image_formset.non_form_errors }}</div>
-    {% endif %}
-    <div class="row">
-      {% for subform in image_formset.forms %}
-        <div class="col-md-4 mb-3 border p-3 rounded">
-          {% if subform.instance.pk %}
-            <img src="{{ subform.instance.image.url }}" class="img-fluid mb-2" alt="">
-          {% endif %}
-          {{ subform.image.label_tag }}
-          {{ subform.image }}
-          {% if subform.errors.image %}
-            <div class="text-danger">{{ subform.errors.image|first }}</div>
-          {% endif %}
-
-          {{ subform.caption.label_tag }}
-          {{ subform.caption }}
-          {% if subform.errors.caption %}
-            <div class="text-danger">{{ subform.errors.caption|first }}</div>
-          {% endif %}
-
-          {{ subform.DELETE }} <label>Remove</label>
-        </div>
-      {% endfor %}
+    <!-- Features -->
+    <div class="card p-4 mb-4">
+      <h5>Select Features</h5>
+      {{ feature_formset.management_form }}
+      <div class="row g-2">
+        {% for form in feature_formset.forms %}
+          <div class="col-md-3 d-flex align-items-center">
+            {{ form.feature }} {{ form.DELETE }} <label class="ms-1">Delete</label>
+          </div>
+        {% endfor %}
+      </div>
     </div>
 
-    <hr>
+    <!-- Images -->
+    <div class="card p-4 mb-4">
+      <h5>Car Images</h5>
+      {{ image_formset.management_form }}
+      <div class="dropzone" id="carImageDropzone"></div>
+      <div id="image-input-container" style="display: none;"></div>
 
-    <h4>Features</h4>
-    {{ feature_formset.management_form }}
-    {% if feature_formset.non_form_errors %}
-      <div class="alert alert-danger">{{ feature_formset.non_form_errors }}</div>
-    {% endif %}
-    <div class="row">
-      {% for subform in feature_formset.forms %}
-        <div class="col-md-4 mb-3">
-          {{ subform.feature.label_tag }}
-          {{ subform.feature }}
-          {% if subform.errors.feature %}
-            <div class="text-danger">{{ subform.errors.feature|first }}</div>
-          {% endif %}
-          {{ subform.DELETE }} <label>Remove</label>
-        </div>
-      {% endfor %}
+      <div class="row mt-3">
+        {% for img in car.images.all %}
+          <div class="col-md-3 mb-3">
+            <img src="{{ img.image.url }}" class="img-fluid rounded shadow" alt="Car image">
+          </div>
+        {% endfor %}
+      </div>
     </div>
 
-    <button type="submit" class="btn btn-primary">Save Changes</button>
-    <a href="{% url 'carPartner:getCars' %}" class="btn btn-secondary ms-2">Cancel</a>
+    <div class="text-end">
+      <button type="submit" class="btn btn-primary">Update Car</button>
+    </div>
   </form>
 </div>
+
+<!-- Dropzone -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.js"></script>
+
+<!-- CKEditor -->
+<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    if (document.getElementById('id_description')) {
+      CKEDITOR.replace('id_description');
+    }
+  });
+</script>
+
+<script>
+  Dropzone.autoDiscover = false;
+
+  const dropzone = new Dropzone("#carImageDropzone", {
+    url: "#",
+    autoProcessQueue: false,
+    uploadMultiple: true,
+    addRemoveLinks: true,
+    maxFilesize: 5,
+    acceptedFiles: 'image/*',
+    parallelUploads: 10,
+    dictDefaultMessage: "Drop new images here or click to upload",
+    init: function () {
+      this.on("addedfile", function (file) {
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          const base64Data = event.target.result;
+          const inputIndex = document.querySelectorAll('#image-input-container input[type="hidden"]').length;
+
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = `images-${inputIndex}-base64`;
+          input.value = base64Data;
+          document.getElementById('image-input-container').appendChild(input);
+        };
+
+        reader.readAsDataURL(file);
+      });
+    }
+  });
+</script>
+
+<style>
+  .dropzone {
+    border: 2px dashed #0d6efd;
+    padding: 2rem;
+    border-radius: 10px;
+    background-color: #f8f9fa;
+    text-align: center;
+  }
+</style>
 {% endblock %}
