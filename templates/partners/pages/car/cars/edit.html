@@ -20,7 +20,7 @@
                 <div class="text-danger small">{{ field.errors|striptags }}</div>
               {% endif %}
             </div>
-          {% elif field.name in "body engine_capacity mileage price_per_day".split %}
+          {% elif field.name in "body engine_capacity mileage price_per_day" %}
             <div class="col-md-2">
               <label class="form-label">{{ field.label }}</label>
               {{ field }}
