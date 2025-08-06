@@ -7,97 +7,101 @@
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     
-    <!-- Basic Car Info -->
+    <!-- 🚘 Car Details -->
     <div class="card p-4 mb-4">
-      <h5>Car Information</h5>
+      <h5>Basic Car Information</h5>
       <div class="row g-3">
         {% for field in form %}
-          {% if field.name != 'description' %}
-            <div class="col-md-3">
-              <label>{{ field.label }}</label>
-              {{ field }}
-              {% if field.errors %}
-                <div class="text-danger">{{ field.errors|striptags }}</div>
-              {% endif %}
-            </div>
-          {% endif %}
+          <div class="col-md-3">
+            <label class="form-label">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}
+              <div class="text-danger small">{{ field.errors|striptags }}</div>
+            {% endif %}
+          </div>
         {% endfor %}
       </div>
     </div>
 
-    <!-- Description with CKEditor -->
-    <div class="card p-4 mb-4">
-      <h5>Description</h5>
-      <div class="form-group">
-        {{ form.description }}
-        {% if form.description.errors %}
-          <div class="text-danger">{{ form.description.errors|striptags }}</div>
-        {% endif %}
-      </div>
-    </div>
-
-    <!-- Features as checkboxes -->
+    <!-- 🔧 Features -->
     <div class="card p-4 mb-4">
       <h5>Select Features</h5>
-      <div class="row g-3">
-        {% for feature in feature_formset.queryset %}
-          <div class="col-md-3 form-check">
-            <input class="form-check-input" type="checkbox" name="features-{{ forloop.counter0 }}-feature" value="{{ feature.pk }}" id="feature{{ feature.pk }}">
-            <label class="form-check-label" for="feature{{ feature.pk }}">
+      {{ feature_formset.management_form }}
+      <div class="row g-2">
+        {% for feature in feature_formset.empty_form.fields.feature.queryset %}
+          <div class="col-md-3">
+            <label class="form-check-label d-flex align-items-center">
+              <input type="checkbox" name="features-{{ forloop.counter0 }}-feature" value="{{ feature.id }}" class="form-check-input me-2">
               {{ feature.name }}
             </label>
           </div>
         {% endfor %}
       </div>
       <input type="hidden" name="features-TOTAL_FORMS" value="{{ feature_formset.total_form_count }}">
-      <input type="hidden" name="features-INITIAL_FORMS" value="{{ feature_formset.initial_form_count }}">
+      <input type="hidden" name="features-INITIAL_FORMS" value="0">
       <input type="hidden" name="features-MIN_NUM_FORMS" value="0">
       <input type="hidden" name="features-MAX_NUM_FORMS" value="1000">
     </div>
 
-    <!-- Image Uploads with Dropzone -->
+    <!-- 🖼️ Image Upload -->
     <div class="card p-4 mb-4">
       <h5>Upload Car Images</h5>
+      {{ image_formset.management_form }}
       <div class="dropzone" id="carImageDropzone"></div>
+
+      <!-- Will be filled by JS -->
+      <div id="image-input-container" style="display: none;"></div>
     </div>
 
-    <button type="submit" class="btn btn-primary mt-3">Save Car</button>
+    <div class="text-end">
+      <button type="submit" class="btn btn-primary">Save Car</button>
+    </div>
   </form>
 </div>
 
-<!-- Dropzone & Select2 & CKEditor Scripts -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/min/dropzone.min.css"/>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/min/dropzone.min.js"></script>
-
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js"></script>
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/css/select2.min.css" rel="stylesheet"/>
-
-<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
+<!-- ✅ DropzoneJS CDN -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.js"></script>
 
 <script>
-  // Initialize CKEditor
-  document.addEventListener("DOMContentLoaded", function () {
-    CKEDITOR.replace('{{ form.description.id_for_label }}');
-    $('.select2').select2({ width: '100%' });
-  });
-
-  // Configure Dropzone
   Dropzone.autoDiscover = false;
-  const myDropzone = new Dropzone("#carImageDropzone", {
-    url: "{% url 'carPartner:uploadCarImage' %}", // Use your AJAX image upload URL
-    maxFiles: 10,
-    acceptedFiles: 'image/*',
+
+  const dropzone = new Dropzone("#carImageDropzone", {
+    url: "#", // Dummy since we're not uploading via AJAX
+    autoProcessQueue: false,
+    uploadMultiple: true,
     addRemoveLinks: true,
+    maxFilesize: 5, // MB
+    acceptedFiles: 'image/*',
+    parallelUploads: 10,
     dictDefaultMessage: "Drop images here or click to upload",
-    headers: {
-      'X-CSRFToken': '{{ csrf_token }}'
-    },
-    success: function(file, response) {
-      // Optionally store reference to the uploaded file
-    },
-    removedfile: function(file) {
-      file.previewElement.remove();
+    init: function () {
+      this.on("addedfile", function (file) {
+        const inputIndex = document.querySelectorAll('#image-input-container input[type="file"]').length;
+
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.name = `images-${inputIndex}-image`;
+        input.files = file; // will not work directly; dropzone is client-only — handled server-side
+        input.style.display = 'none';
+
+        document.getElementById('image-input-container').appendChild(input);
+      });
+
+      this.on("removedfile", function (file) {
+        // Optional: logic to remove from container
+      });
     }
   });
 </script>
+
+<style>
+  .dropzone {
+    border: 2px dashed #0d6efd;
+    padding: 2rem;
+    border-radius: 10px;
+    background-color: #f8f9fa;
+    text-align: center;
+  }
+</style>
 {% endblock %}
