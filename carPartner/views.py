@@ -103,6 +103,43 @@ def addCar(request):
     return render(request, 'partners/pages/car/cars/create.html', context)
 
 @car_owner_required
+def showCar(request, car_id):
+    """
+    Show full details about a single car:
+    - Basic info
+    - Images
+    - Features
+    - Reviews
+    - Booking stats
+    """
+    car = get_object_or_404(
+        Car.objects
+           .select_related('car_brand', 'car_type')
+           .prefetch_related('images', 'carfeature_set__feature', 'reviews__user'),
+        pk=car_id,
+        partner=request.user
+    )
+
+    features = [cf.feature.name for cf in car.carfeature_set.all()]
+    bookings = car.bookings.select_related('user').order_by('-created_at')
+    total_bookings = bookings.count()
+    total_reviews = car.reviews.count()
+    avg_rating = car.reviews.aggregate(avg=models.Avg('rating'))['avg'] or 0
+
+    context = {
+        'car': car,
+        'images': car.images.all(),
+        'features': features,
+        'reviews': car.reviews.all(),
+        'bookings': bookings[:5],  # recent bookings
+        'total_bookings': total_bookings,
+        'total_reviews': total_reviews,
+        'avg_rating': round(avg_rating, 1),
+    }
+
+    return render(request, 'partners/pages/car/cars/show.html', context)
+
+@car_owner_required
 def editCar(request):
     return render(request, 'partners/pages/car/cars/edit.html')
 
