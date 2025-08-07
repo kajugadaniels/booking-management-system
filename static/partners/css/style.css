@@ -4523,34 +4523,28 @@ button:focus {
   outline: none !important;
 }
 
-.primary .svg-fill {
   fill: var(--theme-default);
 }
-.primary .svg-fill:not(.half-circle) {
   stroke: var(--theme-default);
 }
 .primary .bg-gradient {
   background-image: linear-gradient(144.16deg, rgba(122, 112, 186, 0.1) 19.06%, rgba(122, 112, 186, 0) 79.03%) !important;
 }
 
-.secondary .svg-fill {
   fill: var(--theme-secondary);
 }
-.secondary .svg-fill:not(.half-circle) {
   stroke: var(--theme-secondary);
 }
 .secondary .bg-gradient {
   background-image: linear-gradient(144.16deg, rgba(72, 163, 215, 0.1) 19.06%, rgba(72, 163, 215, 0) 79.03%) !important;
 }
 
-.success .svg-fill {
   fill: #0DA759;
 }
 .success .bg-gradient {
   background-image: linear-gradient(144.16deg, rgba(13, 167, 89, 0.1) 19.06%, rgba(13, 167, 89, 0) 79.03%) !important;
 }
 
-.warning .svg-fill {
   fill: #D77748;
 }
 .warning .bg-gradient {
@@ -5868,15 +5862,12 @@ table tbody tr {
   font-family: IcoFont;
 }
 
-.accordion-button .svg-color {
   position: absolute;
   right: 20px;
 }
-[dir=rtl] .accordion-button .svg-color {
   left: 20px;
   right: unset;
 }
-.accordion-button .svg-color::after {
   content: "";
   background-image: unset;
 }
@@ -5992,7 +5983,6 @@ table tbody tr {
   background-color: #EAEBF2 !important;
 }
 
-.accordion-item .accordion-button .svg-wrapper {
   width: 18px;
   height: 18px;
 }
@@ -9474,7 +9464,6 @@ body.modal-open .select2-container--open .select2-dropdown {
 
 .social-profile {
   text-align: center;
-  background-image: url(../images/other-images/profile-bg.png);
   background-repeat: no-repeat;
   background-size: cover;
 }
@@ -9779,7 +9768,6 @@ body.modal-open .select2-container--open .select2-dropdown {
   height: 136px;
   position: relative;
   inset: 0;
-  background: url(../images/masonry/6.jpg);
   background-size: cover;
   cursor: pointer;
   background-repeat: no-repeat;
@@ -10295,12 +10283,10 @@ td.highlight {
 }
 
 td.details-control {
-  background: url("../images/details_open.png") no-repeat center center;
   cursor: pointer;
 }
 
 tr.shown td.details-control {
-  background: url("../images/details_close.png") no-repeat center center;
 }
 
 .dataTables_scroll ~ .dataTables_paginate {
@@ -12005,7 +11991,6 @@ textarea {
 /*Form Wizard One ends*/
 /*Form Wizard Four Start*/
 .theme-form .wizard-4 {
-  background-image: url(../images/other-images/coming-soon-bg.jpg);
   background-size: cover;
   background-repeat: no-repeat;
 }
@@ -13193,7 +13178,6 @@ textarea {
   margin: auto;
 }
 .avatar-upload div:first-child .avatar-preview > div {
-  background-image: url("../images/forms/user.png");
   width: 100%;
   height: 100%;
   border-radius: 100%;
@@ -14657,7 +14641,6 @@ textarea {
 
 .balance-box {
   text-align: center;
-  background-image: url(../images/dashboard-4/bg-balance.png);
   background-position: right;
   background-size: cover;
 }
@@ -14761,7 +14744,6 @@ textarea {
   padding-left: 20px;
 }
 
-.svg-modal {
   width: 15px;
   height: 15px;
   stroke: #48A3D7;
@@ -14840,7 +14822,6 @@ textarea {
   margin-right: 0;
 }
 
-.svg-tooltip .common-flex > div {
   width: 50px;
   height: 50px;
   display: -webkit-box;
@@ -14855,13 +14836,10 @@ textarea {
   border-radius: 10px;
   border: 1px solid;
 }
-.svg-tooltip .common-flex > div i {
   font-size: 20px;
 }
-.svg-tooltip .common-flex > div:hover i {
   stroke: var(--white) !important;
 }
-.svg-tooltip .common-flex svg {
   width: 22px;
   height: 22px;
 }
@@ -16939,10 +16917,8 @@ textarea {
 }
 
 .default-square .form-switch .form-check-input {
-  background-image: url(../images/switch/square-gray.png);
 }
 .default-square .form-switch .form-check-input:checked {
-  background-image: url(../images/switch/square.svg);
 }
 
 /**=====================
@@ -21846,7 +21822,6 @@ p.data-attributes svg {
 }
 
 .left-msg .msg-img {
-  background-image: url(../images/blog/4.jpg);
   width: 33px;
   height: 33px;
 }
@@ -21877,7 +21852,6 @@ p.data-attributes svg {
 }
 .right-msg .msg-img {
   margin: 0 0 0 10px;
-  background-image: url(../images/blog/comment.jpg);
   width: 33px;
   height: 33px;
 }
@@ -22317,7 +22291,6 @@ p.data-attributes svg {
     3.7 Comingsoon CSS Start
 ==========================**/
 .comingsoon-bgimg {
-  background: url(../images/other-images/coming-soon-bg.jpg);
   background-position: bottom;
   background-size: cover;
 }
@@ -25768,7 +25741,6 @@ p.data-attributes svg {
   overflow: hidden;
 }
 .default-dashboard .profile-greeting .card-body {
-  background-image: url(../../assets/images/dashboard/bg.png);
   background-repeat: no-repeat;
   background-position: center right;
   display: block;
@@ -25819,7 +25791,6 @@ p.data-attributes svg {
   -webkit-text-fill-color: transparent;
   background: -o-linear-gradient(transparent, transparent);
   -webkit-background-clip: text;
-  background-image: -webkit-linear-gradient(transparent, transparent), url(../../assets/images/dashboard/1.gif);
   background-position: left;
   background-size: 130%;
   -webkit-filter: opacity(86%);
@@ -29875,14 +29846,12 @@ p.data-attributes svg {
   text-align: center;
 }
 .error-wrapper .error-400 {
-  background-image: url(../images/other-images/400.png);
   background-position: center;
   background-repeat: no-repeat;
   height: 70vh;
   background-size: contain;
 }
 .error-wrapper.maintenance-bg {
-  background-image: url(../images/other-images/maintenance-bg.jpg);
   background-color: rgba(255, 255, 255, 0.6);
   background-blend-mode: overlay;
 }
@@ -32474,7 +32443,6 @@ section .title p {
 }
 
 .faq-section {
-  background-image: url(../images/landing/bg-1.png);
   background-size: cover;
 }
 .faq-section .d-flex {
@@ -32594,7 +32562,6 @@ section .title p {
 }
 
 .landing-footer {
-  background-image: url(../images/landing/home-bg.png);
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -33101,7 +33068,6 @@ section .title p {
 .landing-home .home-bg {
   padding: 94px 0 110px;
   border-radius: 30px;
-  background-image: url(../images/landing/home-bg.png);
   margin: 78px 43px 64px;
   background-repeat: no-repeat;
   background-position: center;
@@ -33861,7 +33827,6 @@ section .title p {
   transition: all 0.8s;
   background-repeat: no-repeat;
   background-position: center 2px;
-  background-image: url(../images/landing/feature-icon/1.png);
 }
 .feature-section .feature-box .feature-icon:before {
   content: "";
@@ -33875,7 +33840,6 @@ section .title p {
   transition: all 0.8s;
   background-repeat: no-repeat;
   background-position: center 2px;
-  background-image: url(../images/landing/feature-icon/3.png);
 }
 
 .rating-title {
@@ -34877,7 +34841,6 @@ ul.dot-group li {
       -ms-flex-pack: center;
           justify-content: center;
   margin: 0 auto;
-  background: url("../images/login/login_bg.jpg");
   background-position: center;
   padding: 30px 12px;
 }
@@ -37731,7 +37694,6 @@ form header {
     3.37 Social-app CSS start
 ==========================**/
 .user-profile .hovercard .socialheader {
-  background: url(../images/social-app/social-image.png);
 }
 .user-profile .hovercard .user-image .share-icons {
   position: absolute;
@@ -38188,7 +38150,6 @@ form header {
       -ms-flex-align: center;
           align-items: center;
 }
-.main-scrollspy .custom-scrollspy-section .main-project .attendance-card .left-overview-content .svg-box {
   width: 100px;
   height: 100px;
   padding: 6px;
@@ -38206,7 +38167,6 @@ form header {
       -ms-flex-align: center;
           align-items: center;
 }
-.main-scrollspy .custom-scrollspy-section .main-project .attendance-card .left-overview-content .svg-box svg {
   width: 120px;
   height: 150px;
 }
@@ -39960,7 +39920,6 @@ div:where(.swal2-container) button:where(.swal2-close):hover {
   margin: 16px 0;
 }
 .user-profile .hovercard .cardheader {
-  background: url(../images/other-images/bg-profile.png);
   background-size: cover;
   background-position: 10%;
   height: 470px;
@@ -41027,12 +40986,10 @@ body.dark-only .page-wrapper.advance-layout .page-body-wrapper .sidebar-wrapper 
 body.dark-only .page-wrapper.only-body {
   background: #374462;
 }
-body.dark-only .balance-card .svg-box {
   background: #2A3650;
   -webkit-box-shadow: none;
           box-shadow: none;
 }
-body.dark-only .balance-card .svg-box svg {
   fill: rgba(255, 255, 255, 0.7);
 }
 body.dark-only .f-light {
@@ -41283,7 +41240,6 @@ body.dark-only .main-scrollspy p:not(.f-m-light) {
 body.dark-only .main-scrollspy .nav-pills .nav-link {
   color: rgba(255, 255, 255, 0.7);
 }
-body.dark-only .main-scrollspy .custom-scrollspy-section .main-project .attendance-card .left-overview-content .svg-box {
   -webkit-box-shadow: none;
           box-shadow: none;
 }
@@ -45790,7 +45746,6 @@ body.dark-only .loading-card-wrapper .card {
   -webkit-box-shadow: 1px 1px 20px 1px rgba(29, 28, 28, 0.2) !important;
           box-shadow: 1px 1px 20px 1px rgba(29, 28, 28, 0.2) !important;
 }
-body.dark-only .light-bg-tooltip.svg-tooltip .common-flex > div {
   color: #2A3650;
 }
 body.dark-only .placeholder-light {
@@ -48558,7 +48513,6 @@ table.table-bordered thead tr th p {
 }
 
 .iti--allow-dropdown .iti__flag {
-  background-image: url("../images/forms/flags.png");
 }
 
 .select-box {
@@ -51434,7 +51388,6 @@ table.table-bordered thead tr th p {
   }
 }
 .page-wrapper.material-type .page-body-wrapper {
-  background-image: url(../images/other-images/boxbg.jpg);
   background-blend-mode: overlay;
   background-color: rgba(255, 255, 255, 0.5);
 }
@@ -55169,7 +55122,6 @@ html[dir=rtl] body.dark-only .page-wrapper .page-body-wrapper .page-body .card:n
   5.9 Box-layout CSS start
 ==========================**/
 .box-layout {
-  background-image: url(../images/other-images/boxbg.jpg);
   background-blend-mode: overlay;
   background-color: rgba(255, 255, 255, 0.5);
   overflow: hidden;
@@ -56408,4 +56360,3 @@ html[dir=rtl] body.dark-only .page-wrapper .page-body-wrapper .page-body .card:n
 /**=====================
   5.9 Box-layout CSS Ends
 ==========================**/
-/*# sourceMappingURL=style.css.map */
