@@ -93,7 +93,9 @@
 											<p class="f-light">
 												<span class="badge 
 													{% if booking.status == 'pending' %}bg-secondary
-													{% elif booking.status == 'confirmed' %}bg-success
+													{% elif booking.status == 'confirmed' %}bg-primary
+													{% elif booking.status == 'checked_in' %}bg-success
+													{% elif booking.status == 'checked_out' %}bg-danger
 													{% elif booking.status == 'cancelled' %}bg-danger
 													{% else %}bg-info{% endif %}">
 													{{ booking.get_status_display }}
