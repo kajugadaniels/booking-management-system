@@ -151,3 +151,54 @@ def kpay_webhook(request):
     payment.save()
 
     return JsonResponse({"tid": tid, "refid": refid, "reply": "OK"})
+
+@login_required
+def kpay_return(request):
+    """
+    Users land here after completing a card flow (and sometimes MoMo).
+    We re-check status (recommended by KPay) and then redirect to detail pages.
+    """
+    tid = request.GET.get("tid")
+    refid = request.GET.get("refid")
+
+    # locate payment
+    rp = RoomPayment.objects.filter(refid=refid).first()
+    cp = None if rp else CarPayment.objects.filter(refid=refid).first()
+    payment = rp or cp
+    if not payment and tid:
+        rp = RoomPayment.objects.filter(provider_tid=tid).first()
+        cp = None if rp else CarPayment.objects.filter(provider_tid=tid).first()
+        payment = rp or cp
+
+    if not payment:
+        messages.error(request, "Payment not found.")
+        return redirect('base:home')
+
+    code, data = check_kpay_status(tid=payment.provider_tid, refid=payment.refid)
+    statusid = data.get("statusid")
+
+    if statusid == "01":
+        payment.status = "success"
+        if isinstance(payment, RoomPayment):
+            booking = payment.booking
+            booking.status = "confirmed"
+            booking.save(update_fields=["status"])
+        else:
+            booking = payment.booking
+            booking.status = "confirmed"
+            booking.save(update_fields=["status"])
+        payment.raw = data
+        payment.save(update_fields=["status", "raw"])
+        messages.success(request, "Payment successful. Thank you!")
+    elif statusid:
+        payment.status = "failed"
+        payment.raw = data
+        payment.save(update_fields=["status", "raw"])
+        messages.error(request, "Payment failed.")
+    else:
+        messages.info(request, "Payment is still pending. If already paid, it will update shortly.")
+
+    # redirect back to the booking page
+    if isinstance(payment, RoomPayment):
+        return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
+    return redirect('car:carDetails', id=payment.booking.car.id)
