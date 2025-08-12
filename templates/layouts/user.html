@@ -19,20 +19,22 @@
 </head>
 <body>
 
-    {% include 'pages/user/components/header.html' %}
+    <div class="boxcar-wrapper v2">
+        {% include 'pages/user/components/header.html' %}
 
-    <section class="dashboard-widget">
-        <div class="right-box">
+        <section class="dashboard-widget">
+            <div class="right-box">
 
-            {% include 'pages/user/components/sidebar.html' %}
+                {% include 'pages/user/components/sidebar.html' %}
 
-            <div class="content-column" style="min-height: 80vh; max-height: auto;">
-                {% block content %}{% endblock content %}
+                <div class="content-column" style="min-height: 80vh; max-height: auto;">
+                    {% block content %}{% endblock content %}
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    {% include 'pages/user/components/footer.html' %}
+        {% include 'pages/user/components/footer.html' %}
+    </div>
 
     <div class="scroll-to-top scroll-to-target" data-target="html">
         <span class="fa fa-angle-up"></span>

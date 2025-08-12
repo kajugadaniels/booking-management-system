@@ -18,11 +18,13 @@
 </head>
 <body>
 
-    {% include 'components/header.html' %}
+    <div class="boxcar-wrapper">
+        {% include 'components/header.html' %}
 
-    {% block content %}{% endblock content %}
+        {% block content %}{% endblock content %}
 
-    {% include 'components/footer.html' %}
+        {% include 'components/footer.html' %}
+    </div>
 
     <div class="scroll-to-top scroll-to-target" data-target="html">
         <span class="fa fa-angle-up"></span>

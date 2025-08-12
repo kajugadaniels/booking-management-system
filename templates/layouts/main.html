@@ -18,11 +18,13 @@
 </head>
 <body>
 
-    {% include 'components/header-main.html' %}
+    <div class="boxcar-wrapper">
+        {% include 'components/header-main.html' %}
 
-    {% block content %}{% endblock content %}
+        {% block content %}{% endblock content %}
 
-    {% include 'components/footer.html' %}
+        {% include 'components/footer.html' %}
+    </div>
 
     <div class="scroll-to-top scroll-to-target" data-target="html">
         <span class="fa fa-angle-up"></span>
@@ -36,6 +38,7 @@
     <script src="{% static 'js/jquery.fancybox.js' %}"></script>
     <script src="{% static 'js/wow.js' %}"></script>
     <script src="{% static 'js/appear.js' %}"></script>
+    <script src="{% static 'js/mixitup.js' %}"></script>
     <script src="{% static 'js/knob.js' %}"></script>
     <script src="{% static 'js/mmenu.js' %}"></script>
     <script src="{% static 'js/main.js' %}"></script>
