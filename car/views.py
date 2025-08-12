@@ -2,15 +2,18 @@ import uuid
 from car.forms import *
 from car.models import *
 from base.models import *
-from payment.utils import *
 from payment.models import *
+from django.urls import reverse
 from django.db.models import Avg
 from django.contrib import messages
 from django.db import IntegrityError
 from django.core.mail import send_mail
 from django.core.paginator import Paginator
+from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
 from django.shortcuts import render, get_object_or_404, redirect
+
+UserModel = get_user_model()
 
 def getCars(request):
     site_settings = Setting.objects.first()
@@ -92,6 +95,10 @@ def getCars(request):
 
     return render(request, 'pages/cars/index.html', context)
 
+def _is_customer_user(user):
+    # Only our AUTH_USER_MODEL (account.User) is allowed to book/review
+    return user.is_authenticated and isinstance(user, UserModel)
+
 def carDetails(request, id):
     site_settings = Setting.objects.first()
     car = get_object_or_404(Car, id=id)
@@ -103,13 +110,20 @@ def carDetails(request, id):
     car_brand = car.car_brand
     similar_cars = Car.objects.filter(car_brand=car_brand, is_available=True).exclude(id=car.id)[:7]
 
-    # Forms (instantiate empty by default)
-    review_form = CarReviewForm() if request.user.is_authenticated else None
-    booking_form = CarBookingForm() if request.user.is_authenticated else None
+    # Only show forms to real customer users
+    is_customer = _is_customer_user(request.user)
+    review_form = CarReviewForm() if is_customer else None
+    booking_form = CarBookingForm() if is_customer else None
 
-    # --- POST handlers (separated by submit buttons) ---
-    if request.user.is_authenticated and request.method == 'POST':
-        # 1) Review submission
+    # POST handlers
+    if request.method == 'POST':
+        # If not a customer user, bounce to login (with 'next')
+        if not is_customer:
+            messages.error(request, "Please sign in with your customer account to continue.")
+            login_url = f"{reverse('auth:getLogin')}?next={request.path}"
+            return redirect(login_url)
+
+        # 1) Review
         if 'submit_review' in request.POST:
             review_form = CarReviewForm(request.POST)
             if review_form.is_valid():
@@ -118,11 +132,10 @@ def carDetails(request, id):
                 else:
                     try:
                         review = review_form.save(commit=False)
-                        review.user = request.user
+                        review.user = request.user  # now guaranteed to be account.User
                         review.car = car
                         review.save()
 
-                        # Thank you email
                         subject = 'Thank You for Your Review!'
                         message = render_to_string('emails/car_review_thanks.html', {
                             'user': request.user,
@@ -135,14 +148,14 @@ def carDetails(request, id):
                         return redirect('car:carDetails', id=car.id)
                     except IntegrityError:
                         messages.error(request, "You have already submitted a review for this car.")
-            # if invalid, fall through to render with errors
+            # fall through to render with errors
 
-        # 2) Booking submission
+        # 2) Booking
         if 'book_car' in request.POST:
             booking_form = CarBookingForm(request.POST)
             if booking_form.is_valid():
                 booking = booking_form.save(commit=False)
-                booking.user = request.user
+                booking.user = request.user           # guaranteed account.User
                 booking.car = car
                 booking.status = 'pending'
 
@@ -153,15 +166,12 @@ def carDetails(request, id):
                     booking.total_price = days * car.price_per_day
                     booking.save()
 
-                    # Create our internal refid (unique per payment)
                     refid = str(uuid.uuid4()).replace("-", "")
-
                     CarPayment.objects.create(
                         booking=booking,
                         refid=refid,
                         status='pending'
                     )
-
                     request.session['recent_refid'] = refid
 
                     # Emails
@@ -185,7 +195,7 @@ def carDetails(request, id):
 
                     messages.success(request, f"Booking created for {days} day(s). Proceed to payment.")
                     return redirect('payment:payCarBooking', refid=refid)
-            # if invalid, fall through to render with errors
+            # fall through to render with errors
 
     context = {
         'settings': site_settings,
@@ -197,6 +207,7 @@ def carDetails(request, id):
         'similar_cars': similar_cars,
         'review_form': review_form,
         'booking_form': booking_form,
+        'is_customer': is_customer,  # optional: to hide form in template
     }
 
     return render(request, 'pages/cars/show.html', context)
