@@ -1,43 +1,55 @@
-import os
-from dotenv import load_dotenv
+import json
+from payment.utils import *
 from payment.models import *
+from django.urls import reverse
+from django.contrib import messages
+from django.views.decorators.csrf import csrf_exempt
+from django.shortcuts import get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, render, redirect
-
-load_dotenv()
+from django.http import JsonResponse, HttpResponseBadRequest, HttpResponse
 
 @login_required
-def payRoomBooking(request, invoice_number):
-    payment = get_object_or_404(RoomPayment, invoice_number=invoice_number)
+def payRoomBooking(request, refid):
+    payment = get_object_or_404(RoomPayment, refid=refid)
 
     # Ensure the logged-in user owns the booking
     if payment.booking.user != request.user:
         return redirect('base:home')
 
-    # Only allow payment if still pending
+    # If already processed, bounce
     if payment.status != 'pending':
         return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
 
-    context = {
-        'payment': payment,
-        'public_key': os.getenv("IREMBO_PUBLIC_KEY"),
-    }
-    return render(request, 'pages/payment/room_payment.html', context)
+    # If we already created a KPay charge, just send the user back to checkout
+    if payment.checkout_url and payment.provider_tid:
+        return redirect(payment.checkout_url)
 
-@login_required
-def payCarBooking(request, invoice_number):
-    payment = get_object_or_404(CarPayment, invoice_number=invoice_number)
+    # Pick payment method from query (?method=cc for cards), default momo
+    pmethod = request.GET.get("method", "momo")
 
-    # Ensure the logged-in user owns the booking
-    if payment.booking.user != request.user:
-        return redirect('base:home')
+    status_code, data = create_kpay_payment(
+        request=request,
+        refid=payment.refid,
+        amount=int(payment.booking.total_price),
+        details=f"Room booking {payment.booking.room.hotel.name} - {payment.booking.room.name}",
+        customer_email=payment.booking.user.email or "",
+        customer_name=getattr(payment.booking.user, "name", "") or payment.booking.user.get_username(),
+        customer_phone=getattr(payment.booking.user, "phone_number", "") or "",
+        pmethod=pmethod,
+    )
 
-    # Prevent duplicate payments
-    if payment.status != 'pending':
-        return redirect('car:carDetails', id=payment.booking.car.id)
+    # Expect retcode == 0 and presence of url & tid
+    retcode = data.get("retcode")
+    tid = data.get("tid")
+    url = data.get("url")
 
-    context = {
-        'payment': payment,
-        'public_key': os.getenv("IREMBO_PUBLIC_KEY"),
-    }
-    return render(request, 'pages/payment/car_payment.html', context)
+    if status_code != 200 or retcode != 0 or not tid or not url:
+        messages.error(request, "Failed to initiate payment. Please try again.")
+        return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
+
+    payment.provider_tid = tid
+    payment.checkout_url = url
+    payment.raw = data
+    payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
+
+    return redirect(url)
