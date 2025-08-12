@@ -13,7 +13,7 @@ from django.core.paginator import Paginator
 from django.template.loader import render_to_string
 from django.views.decorators.cache import cache_page
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, get_object_or_404, redirect
+from django.shortcuts import render, get_object_or_404, redirect, render
 
 DEFAULT_IMAGE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQVQfxEyRp184pVTen_MQe-LEqhLZxhWAWj9A&s"
 
@@ -188,25 +188,26 @@ def roomDetails(request, hotel_id, room_id):
     similar_rooms = HotelRoom.objects.filter(hotel=hotel).exclude(id=room.id)[:7]
     average_rating = reviews.aggregate(avg=Avg('rating'))['avg'] or 0
 
-    review_form = None
-    booking_form = None
-    invoice_number = None  # ✅ Will be set via session or after booking
+    # Forms default
+    review_form = RoomReviewForm() if request.user.is_authenticated else None
+    booking_form = RoomBookingForm() if request.user.is_authenticated else None
 
-    # ✅ Retrieve invoice from session (set after redirect)
-    invoice_number = request.session.pop('recent_invoice', None)
+    # Optionally show the most recent refid (after redirect)
+    recent_refid = request.session.pop('recent_refid', None)
 
-    # --- Handle review submission ---
-    if request.user.is_authenticated:
-        if request.method == 'POST' and 'book_room' not in request.POST:
+    # --- POST handlers ---
+    if request.user.is_authenticated and request.method == 'POST':
+        # 1) Review submission
+        if 'submit_review' in request.POST or ('book_room' not in request.POST):
             review_form = RoomReviewForm(request.POST)
             if review_form.is_valid():
                 if RoomReview.objects.filter(user=request.user, room=room).exists():
                     messages.warning(request, "You have already submitted a review for this room.")
                 else:
-                    review = review_form.save(commit=False)
-                    review.user = request.user
-                    review.room = room
                     try:
+                        review = review_form.save(commit=False)
+                        review.user = request.user
+                        review.room = room
                         review.save()
 
                         subject = 'Thank You for Your Review!'
@@ -221,12 +222,10 @@ def roomDetails(request, hotel_id, room_id):
                         return redirect('hotel:roomDetails', hotel_id=hotel.id, room_id=room.id)
                     except IntegrityError:
                         messages.error(request, "You have already submitted a review for this room.")
-        else:
-            review_form = RoomReviewForm()
+            # fall through to render with errors if invalid
 
-    # --- Handle booking form ---
-    if request.user.is_authenticated:
-        if request.method == 'POST' and 'book_room' in request.POST:
+        # 2) Booking submission
+        if 'book_room' in request.POST:
             booking_form = RoomBookingForm(request.POST)
             if booking_form.is_valid():
                 booking = booking_form.save(commit=False)
@@ -235,47 +234,50 @@ def roomDetails(request, hotel_id, room_id):
                 booking.status = 'pending'
 
                 nights = (booking.check_out - booking.check_in).days
-                booking.total_price = nights * room.price_per_night
-                booking.save()
+                if nights <= 0:
+                    messages.error(request, "Check-out date must be after Check-in date.")
+                else:
+                    booking.total_price = nights * room.price_per_night
+                    booking.save()
 
-                # Create our internal refid
-                refid = str(uuid.uuid4()).replace("-", "")
+                    # Create internal payment reference
+                    refid = str(uuid.uuid4()).replace("-", "")
 
-                RoomPayment.objects.create(
-                    booking=booking,
-                    refid=refid,
-                    status='pending'
-                )
+                    RoomPayment.objects.create(
+                        booking=booking,
+                        refid=refid,
+                        status='pending'
+                    )
 
-                request.session['recent_refid'] = refid
+                    # Keep for next page
+                    request.session['recent_refid'] = refid
 
-                # --- Send emails (unchanged) ---
-                user_subject = "Your Room Booking Has Been Received"
-                user_message = render_to_string('emails/user_booking_confirmation.html', {
-                    'user': request.user,
-                    'booking': booking,
-                    'room': room,
-                    'hotel': hotel,
-                    'settings': site_settings
-                })
-                send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
+                    # Emails
+                    user_subject = "Your Room Booking Has Been Received"
+                    user_message = render_to_string('emails/user_booking_confirmation.html', {
+                        'user': request.user,
+                        'booking': booking,
+                        'room': room,
+                        'hotel': hotel,
+                        'settings': site_settings
+                    })
+                    send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
 
-                admin_subject = "New Room Booking Received"
-                admin_message = render_to_string('emails/admin_booking_notification.html', {
-                    'booking': booking,
-                    'user': request.user,
-                    'room': room,
-                    'hotel': hotel,
-                    'settings': site_settings
-                })
-                send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
+                    admin_subject = "New Room Booking Received"
+                    admin_message = render_to_string('emails/admin_booking_notification.html', {
+                        'booking': booking,
+                        'user': request.user,
+                        'room': room,
+                        'hotel': hotel,
+                        'settings': site_settings
+                    })
+                    send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
 
-                messages.success(request, f"Booking confirmed for {nights} night(s)! Proceed to payment.")
-                return redirect('payment:payRoomBooking', refid=refid)
-        else:
-            booking_form = RoomBookingForm()
+                    messages.success(request, f"Booking confirmed for {nights} night(s)! Proceed to payment.")
+                    return redirect('payment:payRoomBooking', refid=refid)
+            # fall through to render with errors if invalid
 
-    # --- Final context ---
+    # --- Context ---
     context = {
         'settings': site_settings,
         'room': room,
@@ -287,7 +289,7 @@ def roomDetails(request, hotel_id, room_id):
         'similar_rooms': similar_rooms,
         'review_form': review_form,
         'booking_form': booking_form,
-        'invoice_number': invoice_number,  # ✅ now always set properly
+        'refid': recent_refid,
     }
 
     return render(request, 'pages/hotels/rooms/show.html', context)
