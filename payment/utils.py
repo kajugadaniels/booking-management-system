@@ -1,55 +1,123 @@
 import os
 import json
-import requests
 import logging
-from datetime import datetime, timedelta
-from dotenv import load_dotenv
+from typing import Optional, Tuple, Dict, Any
+from urllib.parse import urljoin
 
-load_dotenv()
+import requests
+from django.urls import reverse
 
-IREMBO_BASE_URL = os.getenv("IREMBO_BASE_URL", "https://api.sandbox.irembopay.com")
-IREMBO_SECRET_KEY = os.getenv("IREMBO_SECRET_KEY")
-PAYMENT_ACCOUNT_IDENTIFIER = "PI-3631756955"
-PRODUCT_CODE = "PC-cbcb0ba1e3"
+KPAY_BASE_URL = os.getenv("KPAY_BASE_URL", "https://pay.esicia.com/").rstrip("/") + "/"
+KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
+KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
+KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")  # e.g. "02"
+KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")          # Provided by KPay
+KPAY_LOGO_URL = os.getenv("KPAY_LOGO_URL", "")        # Optional
 
-def createInvoiceOnIremboPay(invoiceNumber, amount, description, callbackUrl, customerEmail, customerName, customerPhone="0780000001"):
-    url = f"{IREMBO_BASE_URL}/payments/invoices"
+# Bank codes from KPay guide
+BANK_MTN = os.getenv("KPAY_BANK_ID_MTN", "63510")
+BANK_AIRTEL = os.getenv("KPAY_BANK_ID_AIRTEL", "63514")
+BANK_CARDS = os.getenv("KPAY_BANK_ID_CARDS", "000")
+
+SESSION = requests.Session()
+SESSION.auth = (KPAY_USERNAME, KPAY_PASSWORD)
+SESSION.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
+SESSION.timeout = 20  # seconds
+
+def _full_url(path: str = "/") -> str:
+    # KPay docs show POSTing to the base with action in payload.
+    return urljoin(KPAY_BASE_URL, path.lstrip("/"))
+
+def normalize_msisdn(raw: Optional[str]) -> str:
+    """
+    KPay expects a phone starting with the country code and no '+'.
+    If the number starts with '07...' we prefix '250'. Otherwise, keep as-is.
+    """
+    if not raw:
+        return ""
+    number = "".join(ch for ch in raw if ch.isdigit())
+    if number.startswith("250"):
+        return number
+    if number.startswith("07"):
+        return "250" + number
+    return number
+
+def pick_bank_id(msisdn: str, pmethod: str) -> str:
+    if pmethod == "cc":
+        return BANK_CARDS
+    # simple Rwandan prefix heuristic
+    if msisdn.startswith("25073"):
+        return BANK_AIRTEL
+    if msisdn.startswith("250078") or msisdn.startswith("250079") or msisdn.startswith("25007"):
+        return BANK_MTN
+    # default to MTN if unknown
+    return BANK_MTN
+
+def create_kpay_payment(
+    *,
+    request,
+    refid: str,
+    amount: int,
+    details: str,
+    customer_email: str,
+    customer_name: str,
+    customer_phone: Optional[str],
+    pmethod: str = "momo",
+) -> Tuple[int, Dict[str, Any]]:
+    """
+    Creates a payment on KPay. Returns (status_code, data_dict).
+    On success (retcode == 0), you'll get keys: tid, url, refid, retcode.
+    """
+    msisdn = normalize_msisdn(customer_phone or "")
+    bankid = pick_bank_id(msisdn, pmethod)
+
+    returl = request.build_absolute_uri(reverse("payment:kpay_webhook"))
+    # A generic return page that will check status one more time and redirect nicely
+    redirecturl = request.build_absolute_uri(reverse("payment:kpay_return"))
 
     payload = {
-        "transactionId": invoiceNumber,
-        "paymentAccountIdentifier": PAYMENT_ACCOUNT_IDENTIFIER,
-        "customer": {
-            "email": customerEmail,
-            "phoneNumber": customerPhone,
-            "name": customerName,
-        },
-        "paymentItems": [
-            {
-                "unitAmount": int(amount),
-                "quantity": 1,
-                "code": PRODUCT_CODE
-            }
-        ],
-        "description": description,
-        "expiryAt": (datetime.now() + timedelta(hours=1)).isoformat(),
-        "language": "EN"
+        "action": "pay",
+        "msisdn": msisdn or "250780000000",
+        "email": customer_email,
+        "details": details,
+        "refid": refid,
+        "amount": int(amount),
+        "currency": "RWF",
+        "cname": customer_name,
+        "cnumber": KPAY_CNUMBER,
+        "pmethod": pmethod,  # "momo" | "cc" | "bank" | "spenn" | "smartcash"
+        "retailerid": KPAY_RETAILER_ID,
+        "returl": returl,
+        "redirecturl": redirecturl,
+        "bankid": bankid,
     }
 
-    headers = {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-        "User-Agent": "PlutoBookingApp",
-        "irembopay-secretKey": IREMBO_SECRET_KEY
-    }
+    if KPAY_LOGO_URL:
+        payload["logourl"] = KPAY_LOGO_URL
 
     try:
-        response = requests.request("POST", url, headers=headers, data=json.dumps(payload))
-        data = response.json()
-    except ValueError:
-        data = {"error": "Invalid JSON response"}
-    except requests.RequestException as e:
-        logging.error(f"🔌 Network error: {e}")
-        return 500, {"error": "Network error"}
+        res = SESSION.post(_full_url("/"), data=json.dumps(payload), timeout=20)
+        data = res.json()
+        return res.status_code, data
+    except Exception as e:
+        logging.exception("KPay create error: %s", e)
+        return 500, {"error": "network_error"}
 
-    invoice_number = data.get("data", {}).get("invoiceNumber")
-    return response.status_code, invoice_number
+def check_kpay_status(*, tid: Optional[str] = None, refid: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
+    """
+    Polls KPay for the status. Returns (status_code, data_dict).
+    data_dict contains statusid: "01" (success) or error code otherwise.
+    """
+    payload = {"action": "checkstatus"}
+    if tid:
+        payload["tid"] = tid
+    if refid:
+        payload["refid"] = refid
+
+    try:
+        res = SESSION.post(_full_url("/"), data=json.dumps(payload), timeout=20)
+        data = res.json()
+        return res.status_code, data
+    except Exception as e:
+        logging.exception("KPay checkstatus error: %s", e)
+        return 500, {"error": "network_error"}
