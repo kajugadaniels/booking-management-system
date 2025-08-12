@@ -1,0 +1,121 @@
+{% extends 'layouts/app.html' %}
+{% load humanize %}
+
+{% block content %}
+<section class="layout-radius" style="padding: 40px 0;">
+  <div class="boxcar-container">
+    <div class="boxcar-title-three">
+      <ul class="breadcrumb">
+        <li><a href="{% url 'base:home' %}">Home</a></li>
+        <li><span>Payment</span></li>
+        <li><span>Confirmation</span></li>
+      </ul>
+    </div>
+
+    <div class="row">
+      <div class="col-lg-8 col-md-12">
+        <div class="inner-column" style="background:#fff;border-radius:16px;padding:28px;box-shadow:0 6px 18px rgba(0,0,0,.06)">
+          {% if status == "success" %}
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+              <span style="display:inline-flex;width:36px;height:36px;border-radius:50%;background:#e8f8ee;align-items:center;justify-content:center;">
+                ✅
+              </span>
+              <h2 style="margin:0;">{{ title }}</h2>
+            </div>
+            <p style="color:#2e7d32;margin-bottom:18px;">{{ message }}</p>
+          {% elif status == "pending" %}
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+              <span style="display:inline-flex;width:36px;height:36px;border-radius:50%;background:#fff7e6;align-items:center;justify-content:center;">
+                ⏳
+              </span>
+              <h2 style="margin:0;">{{ title }}</h2>
+            </div>
+            <p style="color:#b26a00;margin-bottom:18px;">{{ message }}</p>
+          {% elif status == "failed" %}
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+              <span style="display:inline-flex;width:36px;height:36px;border-radius:50%;background:#ffebee;align-items:center;justify-content:center;">
+                ❌
+              </span>
+              <h2 style="margin:0;">{{ title }}</h2>
+            </div>
+            <p style="color:#c62828;margin-bottom:18px;">{{ message }}</p>
+          {% else %}
+            <h2>{{ title }}</h2>
+            <p>{{ message }}</p>
+          {% endif %}
+
+          {% if statusdesc %}
+            <div style="background:#f6f7fb;border-radius:12px;padding:12px 16px;margin-bottom:16px;">
+              <strong>Gateway message:</strong> {{ statusdesc }}
+            </div>
+          {% endif %}
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px;">
+            <div style="background:#f9fafb;border-radius:12px;padding:16px;">
+              <div style="font-size:12px;color:#6b7280;">Reference</div>
+              <div style="font-weight:600;">{{ refid }}</div>
+            </div>
+            <div style="background:#f9fafb;border-radius:12px;padding:16px;">
+              <div style="font-size:12px;color:#6b7280;">Transaction ID</div>
+              <div style="font-weight:600;">{{ tid|default:"—" }}</div>
+            </div>
+            <div style="background:#f9fafb;border-radius:12px;padding:16px;">
+              <div style="font-size:12px;color:#6b7280;">Amount</div>
+              <div style="font-weight:600;">{{ amount|floatformat:2 }} {{ currency }}</div>
+            </div>
+            <div style="background:#f9fafb;border-radius:12px;padding:16px;">
+              <div style="font-size:12px;color:#6b7280;">Paid From</div>
+              <div style="font-weight:600;">{{ pay_account_masked|default:"—" }}</div>
+            </div>
+          </div>
+
+          <hr style="margin:24px 0;">
+
+          <h4 style="margin-bottom:8px;">Booking summary</h4>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div>
+              <div style="font-size:12px;color:#6b7280;">Booked By</div>
+              <div style="font-weight:600;">{{ customer_name }}</div>
+              <div style="color:#6b7280;">{{ customer_email }}</div>
+            </div>
+            <div>
+              <div style="font-size:12px;color:#6b7280;">Dates</div>
+              <div style="font-weight:600;">{{ date_range }}</div>
+            </div>
+            <div style="grid-column:1 / -1;">
+              <div style="font-size:12px;color:#6b7280;">Item</div>
+              <div style="font-weight:600;">{{ subject_name }}</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap;">
+            {% if manage_url %}
+              <a href="{{ manage_url }}" class="side-btn" style="text-decoration:none;">View Booking</a>
+            {% endif %}
+            <a href="{% url 'base:home' %}" class="side-btn" style="text-decoration:none;background:#f3f4f6;color:#111827;">Back to Home</a>
+
+            {% if status == "failed" %}
+              <a href="{{ manage_url }}" class="side-btn" style="text-decoration:none;background:#fdecea;color:#b71c1c;">Try Again</a>
+            {% endif %}
+          </div>
+
+          <p style="margin-top:18px;color:#6b7280;">
+            Need help? Email <a href="mailto:{{ support_email }}">{{ support_email }}</a>.
+          </p>
+        </div>
+      </div>
+
+      <div class="col-lg-4 col-md-12">
+        <div class="inner-column" style="background:#fff;border-radius:16px;padding:20px;box-shadow:0 6px 18px rgba(0,0,0,.06)">
+          <h4>What happens next?</h4>
+          <ul style="margin:0;padding-left:18px;">
+            <li>If successful, your booking is now <strong>confirmed</strong>.</li>
+            <li>You’ll get email updates about any changes.</li>
+            <li>Keep your reference <code>{{ refid }}</code> for support.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
