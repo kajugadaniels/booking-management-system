@@ -238,41 +238,18 @@ def roomDetails(request, hotel_id, room_id):
                 booking.total_price = nights * room.price_per_night
                 booking.save()
 
-                # --- Extract user contact info ---
-                customer_email = request.user.email
-                customer_name = getattr(request.user, 'name', None) or request.user.username
-                customer_phone = getattr(request.user, 'phone_number', '0780000001')  # fallback if not defined
+                # Create our internal refid
+                refid = str(uuid.uuid4()).replace("-", "")
 
-                # --- Generate a temporary transaction ID
-                transaction_id = str(uuid.uuid4())
-                callback_url = f"https://plutobooking.com/callback/{transaction_id}"
-
-                # --- Register invoice with IremboPay ---
-                status_code, irembo_invoice_number = createInvoiceOnIremboPay(
-                    invoiceNumber=transaction_id,
-                    amount=booking.total_price,
-                    description=f"Room booking for {customer_name} at {booking.room.hotel.name}",
-                    callbackUrl=callback_url,
-                    customerEmail=customer_email,
-                    customerName=customer_name,
-                    customerPhone=customer_phone
-                )
-
-                if status_code != 201 or not irembo_invoice_number:
-                    messages.error(request, "Failed to register invoice with payment gateway.")
-                    return redirect('hotel:roomDetails', hotel_id=hotel.id, room_id=room.id)
-
-                # ✅ Save correct invoice number string
                 RoomPayment.objects.create(
                     booking=booking,
-                    invoice_number=irembo_invoice_number,
+                    refid=refid,
                     status='pending'
                 )
 
-                # Save for use on redirect
-                request.session['recent_invoice'] = irembo_invoice_number
+                request.session['recent_refid'] = refid
 
-                # --- Send emails ---
+                # --- Send emails (unchanged) ---
                 user_subject = "Your Room Booking Has Been Received"
                 user_message = render_to_string('emails/user_booking_confirmation.html', {
                     'user': request.user,
@@ -281,7 +258,7 @@ def roomDetails(request, hotel_id, room_id):
                     'hotel': hotel,
                     'settings': site_settings
                 })
-                send_mail(user_subject, '', settings.EMAIL_HOST_USER, [customer_email], html_message=user_message)
+                send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
 
                 admin_subject = "New Room Booking Received"
                 admin_message = render_to_string('emails/admin_booking_notification.html', {
@@ -294,7 +271,7 @@ def roomDetails(request, hotel_id, room_id):
                 send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
 
                 messages.success(request, f"Booking confirmed for {nights} night(s)! Proceed to payment.")
-                return redirect('payment:payRoomBooking', invoice_number=irembo_invoice_number)
+                return redirect('payment:payRoomBooking', refid=refid)
         else:
             booking_form = RoomBookingForm()
 
