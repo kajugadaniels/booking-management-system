@@ -53,3 +53,44 @@ def payRoomBooking(request, refid):
     payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
 
     return redirect(url)
+
+@login_required
+def payCarBooking(request, refid):
+    payment = get_object_or_404(CarPayment, refid=refid)
+
+    if payment.booking.user != request.user:
+        return redirect('base:home')
+
+    if payment.status != 'pending':
+        return redirect('car:carDetails', id=payment.booking.car.id)
+
+    if payment.checkout_url and payment.provider_tid:
+        return redirect(payment.checkout_url)
+
+    pmethod = request.GET.get("method", "momo")
+
+    status_code, data = create_kpay_payment(
+        request=request,
+        refid=payment.refid,
+        amount=int(payment.booking.total_price),
+        details=f"Car booking - {payment.booking.car.name}",
+        customer_email=payment.booking.user.email or "",
+        customer_name=getattr(payment.booking.user, "name", "") or payment.booking.user.get_username(),
+        customer_phone=getattr(payment.booking.user, "phone_number", "") or "",
+        pmethod=pmethod,
+    )
+
+    retcode = data.get("retcode")
+    tid = data.get("tid")
+    url = data.get("url")
+
+    if status_code != 200 or retcode != 0 or not tid or not url:
+        messages.error(request, "Failed to initiate payment. Please try again.")
+        return redirect('car:carDetails', id=payment.booking.car.id)
+
+    payment.provider_tid = tid
+    payment.checkout_url = url
+    payment.raw = data
+    payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
+
+    return redirect(url)
