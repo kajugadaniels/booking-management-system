@@ -2,4 +2,3 @@ venv/
 staticfile/
 .env
 db.sqlite3db.sqlite3
-errors.log
