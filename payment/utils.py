@@ -13,6 +13,7 @@ KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
 KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")  # e.g. "02"
 KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")          # Provided by KPay
 KPAY_LOGO_URL = os.getenv("KPAY_LOGO_URL", "")        # Optional
+SITE_URL = os.getenv("SITE_URL")
 
 # Bank codes from KPay guide
 BANK_MTN = os.getenv("KPAY_BANK_ID_MTN", "63510")
@@ -27,6 +28,14 @@ SESSION.timeout = 20  # seconds
 def _full_url(path: str = "/") -> str:
     # KPay docs show POSTing to the base with action in payload.
     return urljoin(KPAY_BASE_URL, path.lstrip("/"))
+
+def _abs_url(request, path_name: str) -> str:
+    from django.urls import reverse
+    rel = reverse(path_name)
+    if SITE_URL:
+        from urllib.parse import urljoin
+        return urljoin(SITE_URL.rstrip('/')+'/', rel.lstrip('/'))
+    return request.build_absolute_uri(rel)
 
 def normalize_msisdn(raw: Optional[str]) -> str:
     """
@@ -71,9 +80,8 @@ def create_kpay_payment(
     msisdn = normalize_msisdn(customer_phone or "")
     bankid = pick_bank_id(msisdn, pmethod)
 
-    returl = request.build_absolute_uri(reverse("payment:kpay_webhook"))
-    # A generic return page that will check status one more time and redirect nicely
-    redirecturl = request.build_absolute_uri(reverse("payment:kpay_return"))
+    returl = _abs_url(request, "payment:kpay_webhook")
+    redirecturl = _abs_url(request, "payment:kpay_return")
 
     payload = {
         "action": "pay",
