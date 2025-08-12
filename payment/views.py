@@ -94,3 +94,60 @@ def payCarBooking(request, refid):
     payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
 
     return redirect(url)
+
+@csrf_exempt
+def kpay_webhook(request):
+    """
+    KPay posts async updates here (statusid '01' = success).
+    We must reply with {"tid": "...", "refid": "...", "reply": "OK"} after processing.
+    """
+    # NOTE: KPay relies on IP whitelisting + Basic Auth—ensure your server IP is whitelisted.
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except Exception:
+        return HttpResponseBadRequest("invalid json")
+
+    tid = data.get("tid") or ""
+    refid = data.get("refid") or ""
+    statusid = data.get("statusid")
+    statusdesc = data.get("statusdesc", "")
+    payaccount = data.get("payaccount", "")
+
+    # Find payment by refid first
+    rp = RoomPayment.objects.filter(refid=refid).first()
+    cp = None if rp else CarPayment.objects.filter(refid=refid).first()
+    payment = rp or cp
+
+    if not payment:
+        # Try by provider_tid
+        rp = RoomPayment.objects.filter(provider_tid=tid).first()
+        cp = None if rp else CarPayment.objects.filter(provider_tid=tid).first()
+        payment = rp or cp
+
+    if not payment:
+        # Cannot map; still return OK so KPay doesn't keep retrying
+        return JsonResponse({"tid": tid, "refid": refid, "reply": "OK"})
+
+    # Update payment record
+    if payaccount:
+        payment.pay_account = payaccount
+    payment.raw = data
+
+    if statusid == "01":
+        payment.status = "success"
+        # Mark booking confirmed
+        if isinstance(payment, RoomPayment):
+            booking = payment.booking
+            booking.status = "confirmed"
+            booking.save(update_fields=["status"])
+        else:
+            booking = payment.booking
+            booking.status = "confirmed"
+            booking.save(update_fields=["status"])
+    else:
+        # Non-01 means failure/error from FI
+        payment.status = "failed"
+
+    payment.save()
+
+    return JsonResponse({"tid": tid, "refid": refid, "reply": "OK"})
