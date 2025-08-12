@@ -103,23 +103,26 @@ def carDetails(request, id):
     car_brand = car.car_brand
     similar_cars = Car.objects.filter(car_brand=car_brand, is_available=True).exclude(id=car.id)[:7]
 
-    review_form = None
-    booking_form = None
+    # Forms (instantiate empty by default)
+    review_form = CarReviewForm() if request.user.is_authenticated else None
+    booking_form = CarBookingForm() if request.user.is_authenticated else None
 
-    if request.user.is_authenticated:
-        if request.method == 'POST':
+    # --- POST handlers (separated by submit buttons) ---
+    if request.user.is_authenticated and request.method == 'POST':
+        # 1) Review submission
+        if 'submit_review' in request.POST:
             review_form = CarReviewForm(request.POST)
             if review_form.is_valid():
-                # Check if user has already submitted a review for this car
                 if CarReview.objects.filter(user=request.user, car=car).exists():
                     messages.warning(request, "You have already submitted a review for this car.")
                 else:
-                    review = review_form.save(commit=False)
-                    review.user = request.user
-                    review.car = car
                     try:
+                        review = review_form.save(commit=False)
+                        review.user = request.user
+                        review.car = car
                         review.save()
-                        # Send thank-you email
+
+                        # Thank you email
                         subject = 'Thank You for Your Review!'
                         message = render_to_string('emails/car_review_thanks.html', {
                             'user': request.user,
@@ -132,12 +135,10 @@ def carDetails(request, id):
                         return redirect('car:carDetails', id=car.id)
                     except IntegrityError:
                         messages.error(request, "You have already submitted a review for this car.")
-        else:
-            review_form = CarReviewForm()
+            # if invalid, fall through to render with errors
 
-    # Booking logic
-    if request.user.is_authenticated:
-        if request.method == 'POST' and 'book_car' in request.POST:
+        # 2) Booking submission
+        if 'book_car' in request.POST:
             booking_form = CarBookingForm(request.POST)
             if booking_form.is_valid():
                 booking = booking_form.save(commit=False)
@@ -146,43 +147,45 @@ def carDetails(request, id):
                 booking.status = 'pending'
 
                 days = (booking.dropoff_date - booking.pickup_date).days
-                booking.total_price = days * car.price_per_day
-                booking.save()
+                if days <= 0:
+                    messages.error(request, "Dropoff date must be after pickup date.")
+                else:
+                    booking.total_price = days * car.price_per_day
+                    booking.save()
 
-                # Create our internal refid (unique per payment)
-                refid = str(uuid.uuid4()).replace("-", "")
+                    # Create our internal refid (unique per payment)
+                    refid = str(uuid.uuid4()).replace("-", "")
 
-                CarPayment.objects.create(
-                    booking=booking,
-                    refid=refid,
-                    status='pending'
-                )
+                    CarPayment.objects.create(
+                        booking=booking,
+                        refid=refid,
+                        status='pending'
+                    )
 
-                request.session['recent_refid'] = refid
+                    request.session['recent_refid'] = refid
 
-                # Emails (unchanged)
-                user_subject = "Your Car Booking Has Been Received"
-                user_message = render_to_string('emails/user_car_booking_confirmation.html', {
-                    'user': request.user,
-                    'booking': booking,
-                    'car': car,
-                    'settings': site_settings
-                })
-                send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
+                    # Emails
+                    user_subject = "Your Car Booking Has Been Received"
+                    user_message = render_to_string('emails/user_car_booking_confirmation.html', {
+                        'user': request.user,
+                        'booking': booking,
+                        'car': car,
+                        'settings': site_settings
+                    })
+                    send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
 
-                admin_subject = "New Car Booking Received"
-                admin_message = render_to_string('emails/admin_car_booking_notification.html', {
-                    'booking': booking,
-                    'user': request.user,
-                    'car': car,
-                    'settings': site_settings
-                })
-                send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
+                    admin_subject = "New Car Booking Received"
+                    admin_message = render_to_string('emails/admin_car_booking_notification.html', {
+                        'booking': booking,
+                        'user': request.user,
+                        'car': car,
+                        'settings': site_settings
+                    })
+                    send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
 
-                messages.success(request, f"Booking confirmed for {days} day(s)! Proceed to payment.")
-                return redirect('payment:payCarBooking', refid=refid)
-        else:
-            booking_form = CarBookingForm()
+                    messages.success(request, f"Booking created for {days} day(s). Proceed to payment.")
+                    return redirect('payment:payCarBooking', refid=refid)
+            # if invalid, fall through to render with errors
 
     context = {
         'settings': site_settings,
