@@ -188,16 +188,12 @@ def roomDetails(request, hotel_id, room_id):
     similar_rooms = HotelRoom.objects.filter(hotel=hotel).exclude(id=room.id)[:7]
     average_rating = reviews.aggregate(avg=Avg('rating'))['avg'] or 0
 
-    # Forms default
     review_form = RoomReviewForm() if request.user.is_authenticated else None
     booking_form = RoomBookingForm() if request.user.is_authenticated else None
-
-    # Optionally show the most recent refid (after redirect)
     recent_refid = request.session.pop('recent_refid', None)
 
-    # --- POST handlers ---
     if request.user.is_authenticated and request.method == 'POST':
-        # 1) Review submission
+        # ---- Review ----
         if 'submit_review' in request.POST or ('book_room' not in request.POST):
             review_form = RoomReviewForm(request.POST)
             if review_form.is_valid():
@@ -212,9 +208,7 @@ def roomDetails(request, hotel_id, room_id):
 
                         subject = 'Thank You for Your Review!'
                         message = render_to_string('emails/review_thanks.html', {
-                            'user': request.user,
-                            'room': room,
-                            'settings': site_settings
+                            'user': request.user, 'room': room, 'settings': site_settings
                         })
                         send_mail(subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=message)
 
@@ -222,9 +216,8 @@ def roomDetails(request, hotel_id, room_id):
                         return redirect('hotel:roomDetails', hotel_id=hotel.id, room_id=room.id)
                     except IntegrityError:
                         messages.error(request, "You have already submitted a review for this room.")
-            # fall through to render with errors if invalid
 
-        # 2) Booking submission
+        # ---- Booking ----
         if 'book_room' in request.POST:
             booking_form = RoomBookingForm(request.POST)
             if booking_form.is_valid():
@@ -240,44 +233,52 @@ def roomDetails(request, hotel_id, room_id):
                     booking.total_price = nights * room.price_per_night
                     booking.save()
 
-                    # Create internal payment reference
+                    # Decide payment method
+                    raw_phone = getattr(request.user, "phone_number", "") or ""
+                    normalized = normalize_msisdn(raw_phone)
+                    use_momo = looks_like_rw_momo(normalized)
+
+                    if use_momo:
+                        if normalized and normalized != raw_phone:
+                            try:
+                                request.user.phone_number = normalized
+                                request.user.save(update_fields=["phone_number"])
+                            except Exception:
+                                pass
+                        pmethod = "momo"
+                        messages.info(
+                            request,
+                            "We recognized a valid Rwanda mobile number on your profile and will use Mobile Money. "
+                            "Your number was normalized to international format (2507…)."
+                        )
+                    else:
+                        pmethod = "cc"
+                        messages.info(
+                            request,
+                            "No valid Rwanda MTN/Airtel number found on your profile, so we’ll route you to secure card checkout. "
+                            "To use Mobile Money next time, add a number starting with 078, 079, 072, or 073 in your profile."
+                        )
+
                     refid = str(uuid.uuid4()).replace("-", "")
-
-                    RoomPayment.objects.create(
-                        booking=booking,
-                        refid=refid,
-                        status='pending'
-                    )
-
-                    # Keep for next page
+                    RoomPayment.objects.create(booking=booking, refid=refid, status='pending')
                     request.session['recent_refid'] = refid
 
                     # Emails
                     user_subject = "Your Room Booking Has Been Received"
                     user_message = render_to_string('emails/user_booking_confirmation.html', {
-                        'user': request.user,
-                        'booking': booking,
-                        'room': room,
-                        'hotel': hotel,
-                        'settings': site_settings
+                        'user': request.user, 'booking': booking, 'room': room, 'hotel': hotel, 'settings': site_settings
                     })
                     send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
 
                     admin_subject = "New Room Booking Received"
                     admin_message = render_to_string('emails/admin_booking_notification.html', {
-                        'booking': booking,
-                        'user': request.user,
-                        'room': room,
-                        'hotel': hotel,
-                        'settings': site_settings
+                        'booking': booking, 'user': request.user, 'room': room, 'hotel': hotel, 'settings': site_settings
                     })
                     send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
 
                     messages.success(request, f"Booking confirmed for {nights} night(s)! Proceed to payment.")
-                    return redirect('payment:payRoomBooking', refid=refid)
-            # fall through to render with errors if invalid
+                    return redirect(f"{reverse('payment:payRoomBooking', kwargs={'refid': refid})}?method={pmethod}")
 
-    # --- Context ---
     context = {
         'settings': site_settings,
         'room': room,
@@ -291,5 +292,4 @@ def roomDetails(request, hotel_id, room_id):
         'booking_form': booking_form,
         'refid': recent_refid,
     }
-
     return render(request, 'pages/hotels/rooms/show.html', context)
