@@ -1,4 +1,4 @@
 venv/
-staticfile/
+staticfiles/
 .env
 db.sqlite3db.sqlite3

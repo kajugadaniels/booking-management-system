@@ -42,6 +42,16 @@
                                         <li>
                                             <a href="{% url 'base:contact' %}">Contact Us</a>
                                         </li>
+                                        <li>
+                                            <a href="#">
+                                                Terms &amp; Conditions
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="#">
+                                                Privacy Notice
+                                            </a>
+                                        </li>
                                     </ul>
                                 </div>
                             </div>
@@ -112,12 +122,12 @@
                                 <h6 class="title">Connect With Us</h6>
                                 <ul>
                                     <li>
-                                        <a href="#">
+                                        <a href="https://www.facebook.com/profile.php?id=100080010090537" target="_blank">
                                             <i class="fab fa-facebook-f"></i>
                                         </a>
                                     </li>
                                     <li>
-                                        <a href="#">
+                                        <a href="https://x.com/home" target="_blank">
                                             <i class="fab fa-twitter"></i>
                                         </a>
                                     </li>
@@ -145,14 +155,7 @@
             <div class="row align-items-center text-center text-md-start">
                 <!-- Col 1 -->
                 <div class="col-12 col-md-4 mb-2 mb-md-0">
-                    <span class="text-white">
-                        © {% now "Y" %} Pluto Booking. All rights reserved.
-                    </span>
-                </div>
-
-                <!-- Col 2 -->
-                <div class="col-12 col-md-4 mb-2 mb-md-0 text-center">
-                    <ul class="list-inline mb-0">
+                    {% comment %} <ul class="list-inline mb-0">
                         <li class="list-inline-item">
                             <a href="#" class="text-white">
                                 Terms &amp; Conditions
@@ -163,17 +166,24 @@
                                 Privacy Notice
                             </a>
                         </li>
-                    </ul>
+                    </ul> {% endcomment %}
+                </div>
+
+                <!-- Col 2 -->
+                <div class="col-12 col-md-4 mb-2 mb-md-0 text-center">
+                    <span class="text-white">
+                        © {% now "Y" %} Pluto Booking. All rights reserved.
+                    </span>
                 </div>
 
                 <!-- Col 3 -->
                 <div class="col-12 col-md-4 text-md-end">
-                    <span class="text-white">
+                    {% comment %} <span class="text-white">
                         Developed by
                         <a href="https://www.nexcode.africa/" target="_blank" class="text-white fw-bold">
                             NE<span style="color: red; font-weight: bold;">X</span>CODE
                         </a>
-                    </span>
+                    </span> {% endcomment %}
                 </div>
             </div>
         </div>
