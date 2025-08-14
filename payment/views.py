@@ -79,25 +79,30 @@ def _log_kpay_context(event: str, *, request, refid: str, amount: Any,
         json.dumps(data, ensure_ascii=False) if isinstance(data, (dict, list)) else str(data),
     )
 
-
 @login_required
 def payRoomBooking(request, refid):
     payment = get_object_or_404(RoomPayment, refid=refid)
-
-    # Ensure the logged-in user owns the booking
     if payment.booking.user != request.user:
         return redirect('base:home')
-
-    # If already processed, bounce
     if payment.status != 'pending':
         return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
-
-    # If we already created a KPay charge, just send the user back to checkout
     if payment.checkout_url and payment.provider_tid:
         return redirect(payment.checkout_url)
 
-    # Pick payment method from query (?method=cc for cards), default momo
-    pmethod = request.GET.get("method", "momo")
+    # method and optional msisdn (from booking page)
+    pmethod = request.GET.get("method", "cc").lower()  # default to card
+    raw_msisdn = request.GET.get("msisdn") or getattr(payment.booking.user, "phone_number", "") or ""
+
+    # If user chose MoMo, validate the number first (no fallback)
+    if pmethod == "momo":
+        ok, normalized, err = validate_and_normalize_momo(raw_msisdn)
+        if not ok:
+            messages.error(request, err)
+            messages.info(request, "Please enter a valid Rwandan Mobile Money number (e.g. 078xxxxxxx or 25078xxxxxxx).")
+            # Return to details, keep context that payment selection failed
+            return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
+
+        raw_msisdn = normalized  # send normalized to gateway
 
     try:
         status_code, data = create_kpay_payment(
@@ -107,7 +112,7 @@ def payRoomBooking(request, refid):
             details=f"Room booking {payment.booking.room.hotel.name} - {payment.booking.room.name}",
             customer_email=payment.booking.user.email or "",
             customer_name=getattr(payment.booking.user, "name", "") or payment.booking.user.get_username(),
-            customer_phone=getattr(payment.booking.user, "phone_number", "") or "",
+            customer_phone=raw_msisdn,
             pmethod=pmethod,
         )
     except Exception as e:
@@ -117,7 +122,6 @@ def payRoomBooking(request, refid):
         messages.error(request, f"Payment error while contacting gateway: {e}")
         return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
 
-    # Expect retcode == 0 and presence of url & tid
     retcode = (data or {}).get("retcode") if isinstance(data, dict) else None
     tid = (data or {}).get("tid") if isinstance(data, dict) else None
     url = (data or {}).get("url") if isinstance(data, dict) else None
@@ -128,12 +132,8 @@ def payRoomBooking(request, refid):
                           amount=payment.booking.total_price, pmethod=pmethod, model_payment=payment,
                           data=data, status_code=status_code)
         messages.error(request, f"Failed to initiate payment: {reason}")
-        # Optional: hint when method mismatch is common
-        if pmethod != "cc":
-            messages.info(request, "Tip: try paying with cards (?method=cc) if you intended bank cards.")
         return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
 
-    # Success
     payment.provider_tid = tid
     payment.checkout_url = url
     payment.raw = data
@@ -141,21 +141,26 @@ def payRoomBooking(request, refid):
 
     return redirect(url)
 
-
 @login_required
 def payCarBooking(request, refid):
     payment = get_object_or_404(CarPayment, refid=refid)
-
     if payment.booking.user != request.user:
         return redirect('base:home')
-
     if payment.status != 'pending':
         return redirect('car:carDetails', id=payment.booking.car.id)
-
     if payment.checkout_url and payment.provider_tid:
         return redirect(payment.checkout_url)
 
-    pmethod = request.GET.get("method", "momo")
+    pmethod = request.GET.get("method", "cc").lower()
+    raw_msisdn = request.GET.get("msisdn") or getattr(payment.booking.user, "phone_number", "") or ""
+
+    if pmethod == "momo":
+        ok, normalized, err = validate_and_normalize_momo(raw_msisdn)
+        if not ok:
+            messages.error(request, err)
+            messages.info(request, "Please enter a valid Rwandan Mobile Money number (e.g. 078xxxxxxx or 25078xxxxxxx).")
+            return redirect('car:carDetails', id=payment.booking.car.id)
+        raw_msisdn = normalized
 
     try:
         status_code, data = create_kpay_payment(
@@ -165,7 +170,7 @@ def payCarBooking(request, refid):
             details=f"Car booking - {payment.booking.car.name}",
             customer_email=payment.booking.user.email or "",
             customer_name=getattr(payment.booking.user, "name", "") or payment.booking.user.get_username(),
-            customer_phone=getattr(payment.booking.user, "phone_number", "") or "",
+            customer_phone=raw_msisdn,
             pmethod=pmethod,
         )
     except Exception as e:
@@ -185,8 +190,6 @@ def payCarBooking(request, refid):
                           amount=payment.booking.total_price, pmethod=pmethod, model_payment=payment,
                           data=data, status_code=status_code)
         messages.error(request, f"Failed to initiate payment: {reason}")
-        if pmethod != "cc":
-            messages.info(request, "Tip: try paying with cards (?method=cc) if you intended bank cards.")
         return redirect('car:carDetails', id=payment.booking.car.id)
 
     payment.provider_tid = tid
@@ -195,7 +198,6 @@ def payCarBooking(request, refid):
     payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
 
     return redirect(url)
-
 
 @csrf_exempt
 def kpay_webhook(request):
