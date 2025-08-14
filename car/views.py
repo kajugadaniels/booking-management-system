@@ -101,6 +101,10 @@ def _is_customer_user(user):
     return user.is_authenticated and isinstance(user, UserModel)
 
 def carDetails(request, id):
+    # Local imports keep this function self-contained if top imports aren't yet updated.
+    from urllib.parse import urlencode
+    from payment.utils import validate_and_normalize_momo  # server-side safety
+
     site_settings = Setting.objects.first()
     car = get_object_or_404(Car, id=id)
 
@@ -163,38 +167,35 @@ def carDetails(request, id):
                     booking.total_price = days * car.price_per_day
                     booking.save()
 
-                    # Decide payment method professionally
-                    raw_phone = getattr(request.user, "phone_number", "") or ""
-                    normalized = normalize_msisdn(raw_phone)
-                    use_momo = looks_like_rw_momo(normalized)
-
-                    if use_momo:
-                        # If user stored a local number (078/072/073...), persist normalized 2507...
-                        if normalized and normalized != raw_phone:
-                            try:
-                                # Persist back to profile so it stays correct
-                                request.user.phone_number = normalized
-                                request.user.save(update_fields=["phone_number"])
-                            except Exception:
-                                pass  # don’t break the flow if we can’t save
-
-                        pmethod = "momo"
-                        messages.info(
-                            request,
-                            "We detected a valid Rwanda mobile number on your profile and will use Mobile Money. "
-                            "Your number has been normalized to international format (2507…)."
-                        )
-                    else:
-                        pmethod = "cc"
-                        messages.info(
-                            request,
-                            "You don’t have a valid Rwanda MTN/Airtel number on your profile, so we’ll route you to secure card checkout. "
-                            "To use Mobile Money next time, add a number starting with 078, 079, 072, or 073 in your profile."
-                        )
-
                     refid = str(uuid.uuid4()).replace("-", "")
                     CarPayment.objects.create(booking=booking, refid=refid, status='pending')
                     request.session['recent_refid'] = refid
+
+                    # Read method + optional msisdn from the form
+                    pmethod_post = (request.POST.get("pmethod") or "cc").lower()
+                    msisdn_post = (request.POST.get("momo_msisdn") or "").strip()
+
+                    # Server-side validation for MoMo (frontend already validates)
+                    query = {"method": pmethod_post}
+                    if pmethod_post == "momo":
+                        ok, normalized, err = validate_and_normalize_momo(msisdn_post)
+                        if not ok:
+                            messages.error(request, err)
+                            # Re-render page with form + errors
+                            context = {
+                                'settings': site_settings,
+                                'car': car,
+                                'images': images,
+                                'features': features,
+                                'reviews': reviews,
+                                'average_rating': round(average_rating, 1),
+                                'similar_cars': similar_cars,
+                                'review_form': review_form,
+                                'booking_form': booking_form,
+                                'is_customer': is_customer,
+                            }
+                            return render(request, 'pages/cars/show.html', context)
+                        query["msisdn"] = normalized
 
                     # Emails
                     user_subject = "Your Car Booking Has Been Received"
@@ -210,8 +211,10 @@ def carDetails(request, id):
                     send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
 
                     messages.success(request, f"Booking created for {days} day(s). Proceed to payment.")
-                    # Pass chosen method explicitly to payment view
-                    return redirect(f"{reverse('payment:payCarBooking', kwargs={'refid': refid})}?method={pmethod}")
+
+                    # Redirect to payment with the chosen method (+ msisdn if MoMo)
+                    pay_url = reverse('payment:payCarBooking', kwargs={'refid': refid})
+                    return redirect(f"{pay_url}?{urlencode(query)}")
 
     context = {
         'settings': site_settings,
