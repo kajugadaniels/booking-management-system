@@ -1,106 +1,229 @@
+{# templates/pages/cars/components/booking.html #}
 <div class="inner-column">
-    <form method="POST" class="contact-box-two v2">
-        {% csrf_token %}
-        <span>Price Per Day</span>
-        <h3 class="title">${{ car.price_per_day }}</h3>
+  <form method="POST" class="contact-box-two v2" id="car-booking-form">
+    {% csrf_token %}
+    <span>Price Per Day</span>
+    <h3 class="title">${{ car.price_per_day }}</h3>
 
-        {{ booking_form.non_field_errors }}
-        <div class="row">
-            <div class="col-lg-6">
-                <div class="form_boxes">
-                    {{ booking_form.pickup_date.label_tag }} {{ booking_form.pickup_date }}
-                    {{ booking_form.pickup_date.errors }}
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="form_boxes">
-                    {{ booking_form.dropoff_date.label_tag }} {{ booking_form.dropoff_date }}
-                    {{ booking_form.dropoff_date.errors }}
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="form_boxes">
-                    {{ booking_form.pickup_location.label_tag }} {{ booking_form.pickup_location }}
-                    {{ booking_form.pickup_location.errors }}
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="form_boxes">
-                    {{ booking_form.dropoff_location.label_tag }} {{ booking_form.dropoff_location }}
-                    {{ booking_form.dropoff_location.errors }}
-                </div>
-            </div>
-            <div class="col-lg-12">
-                <div class="form_boxes">
-                    {{ booking_form.special_requests.label_tag }} {{ booking_form.special_requests }}
-                </div>
-            </div>
+    {{ booking_form.non_field_errors }}
+    <div class="row">
+      <div class="col-lg-6">
+        <div class="form_boxes">
+          {{ booking_form.pickup_date.label_tag }} {{ booking_form.pickup_date }}
+          {{ booking_form.pickup_date.errors }}
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="form_boxes">
+          {{ booking_form.dropoff_date.label_tag }} {{ booking_form.dropoff_date }}
+          {{ booking_form.dropoff_date.errors }}
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="form_boxes">
+          {{ booking_form.pickup_location.label_tag }} {{ booking_form.pickup_location }}
+          {{ booking_form.pickup_location.errors }}
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="form_boxes">
+          {{ booking_form.dropoff_location.label_tag }} {{ booking_form.dropoff_location }}
+          {{ booking_form.dropoff_location.errors }}
+        </div>
+      </div>
+      <div class="col-lg-12">
+        <div class="form_boxes">
+          {{ booking_form.special_requests.label_tag }} {{ booking_form.special_requests }}
+        </div>
+      </div>
+    </div>
+
+    {% if user.is_authenticated %}
+      <div class="total-price mt-3 mb-2">
+        <strong>Total Price: $<span id="total-price">0.00</span></strong>
+      </div>
+
+      <!-- Payment Method -->
+      <div class="card p-3 mb-3" style="border:1px solid #eee;border-radius:10px;">
+        <h5 class="mb-2">Payment Method</h5>
+
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="pay_method_choice" id="pmethod_cc" value="cc" checked>
+          <label class="form-check-label" for="pmethod_cc">
+            Bank Card (Visa / Mastercard)
+          </label>
         </div>
 
-        {% if user.is_authenticated %}
-        <div class="total-price mt-3 mb-2">
-            <strong>Total Price: $<span id="total-price">0.00</span></strong>
+        <div class="form-check mt-1">
+          <input class="form-check-input" type="radio" name="pay_method_choice" id="pmethod_momo" value="momo">
+          <label class="form-check-label" for="pmethod_momo">
+            Mobile Money (MTN/Airtel Rwanda)
+          </label>
         </div>
 
-        <div class="btn-box">
-            <button type="submit" name="book_car" class="side-btn">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
-                    <g fill="none">
-                        <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
-                        <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
-                    </g>
-                </svg>
-                Book Car Now
-            </button>
-        </div>
-        {% else %}
-            <div class="btn-box">
-                <a href="{% url 'auth:getLogin' %}?next={{ request.path }}" class="side-btn">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
-                        <g fill="none">
-                            <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
-                            <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
-                        </g>
-                    </svg>
-                    Sign in with customer account
-                </a>
+        <!-- MoMo phone capture -->
+        <div id="momo-section" class="mt-3" style="display:none;">
+          {% with saved=user.phone_number|default_if_none:'' %}
+            {% if saved %}
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="momo_number_mode" id="momo_use_saved" value="saved" checked>
+                <label class="form-check-label" for="momo_use_saved">
+                  Use my saved number:
+                  <strong id="momo-saved-display"></strong>
+                </label>
+              </div>
+
+              <div class="form-check mt-1">
+                <input class="form-check-input" type="radio" name="momo_number_mode" id="momo_use_new" value="new">
+                <label class="form-check-label" for="momo_use_new">
+                  Use a different number
+                </label>
+              </div>
+            {% else %}
+              <input type="hidden" name="momo_number_mode" value="new">
+            {% endif %}
+          {% endwith %}
+
+          <div id="momo-new-wrapper" class="mt-2" style="display:none;">
+            <label for="momo-number" class="form-label">Mobile Money number</label>
+            <input type="tel" id="momo-number" class="form-control"
+                   placeholder="078xxxxxxx or 25078xxxxxxx">
+            <div id="momo-error" class="text-danger small mt-1" style="display:none;"></div>
+            <div class="form-text">
+              Format: 078/079/072/073 (local) or 25078/25079/25072/25073 (international).
             </div>
-        {% endif %}
-    </form>
+          </div>
+        </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const checkInInput = document.getElementById("id_pickup_date");
-            const checkOutInput = document.getElementById("id_dropoff_date");
-            const pricePerDay = parseFloat("{{ car.price_per_day }}");
-            const totalPriceDisplay = document.getElementById("total-price");
+        <!-- Hidden fields the view reads after booking -->
+        <input type="hidden" name="pmethod" id="pmethod-hidden" value="cc">
+        <input type="hidden" name="momo_msisdn" id="momo-msisdn-hidden" value="">
+      </div>
 
-            // Disable past dates for check-in and check-out
-            const today = new Date().toISOString().split("T")[0];
-            checkInInput.setAttribute("min", today);
-            checkOutInput.setAttribute("min", today);
+      <div class="btn-box">
+        <button type="submit" name="book_car" class="side-btn">
+          <!-- icon omitted for brevity -->
+          Book Car Now
+        </button>
+      </div>
+    {% else %}
+      <div class="btn-box">
+        <a href="{% url 'auth:getLogin' %}" class="side-btn">Sign In to Book</a>
+      </div>
+    {% endif %}
+  </form>
 
-            // Calculate total price
-            function calculateTotal() {
-                const checkIn = new Date(checkInInput.value);
-                const checkOut = new Date(checkOutInput.value);
-                const timeDiff = checkOut - checkIn;
-                const nights = timeDiff / (1000 * 60 * 60 * 24);
+  <script>
+    (function() {
+      const checkInInput = document.getElementById("id_pickup_date");
+      const checkOutInput = document.getElementById("id_dropoff_date");
+      const pricePerDay = parseFloat("{{ car.price_per_day }}");
+      const totalPriceDisplay = document.getElementById("total-price");
 
-                if (nights > 0) {
-                    const total = nights * pricePerDay
-                    totalPriceDisplay.textContent = total.toFixed(2);
-                } else {
-                    totalPriceDisplay.textContent = "0.00";
-                }
+      const pmethodHidden = document.getElementById('pmethod-hidden');
+      const momoSection = document.getElementById('momo-section');
+      const momoNewWrapper = document.getElementById('momo-new-wrapper');
+      const momoMsisdnHidden = document.getElementById('momo-msisdn-hidden');
+      const momoNumberInput = document.getElementById('momo-number');
+      const momoError = document.getElementById('momo-error');
+      const savedRaw = "{{ user.phone_number|default:'' }}";
+
+      function normalizeMsisdn(raw) {
+        if (!raw) return "";
+        const digits = ("" + raw).replace(/\D/g, "");
+        if (digits.startsWith("250")) return digits;
+        if (digits.startsWith("07")) return "250" + digits;
+        return digits;
+      }
+
+      function looksLikeRwMomo(msisdn) {
+        return msisdn.length === 12 && (
+          msisdn.startsWith("25072") ||
+          msisdn.startsWith("25073") ||
+          msisdn.startsWith("25078") ||
+          msisdn.startsWith("25079")
+        );
+      }
+
+      function calcTotal() {
+        const checkIn = new Date(checkInInput.value);
+        const checkOut = new Date(checkOutInput.value);
+        const nights = (checkOut - checkIn) / (1000 * 60 * 60 * 24);
+        totalPriceDisplay.textContent = nights > 0 ? (nights * pricePerDay).toFixed(2) : "0.00";
+      }
+
+      // Show saved phone (normalized & masked)
+      function maskPhone(s) {
+        if (!s) return "";
+        if (s.length <= 4) return "•".repeat(s.length);
+        return s.slice(0, 3) + "••••••" + s.slice(-3);
+      }
+      const savedNorm = normalizeMsisdn(savedRaw);
+      const savedLabel = document.getElementById('momo-saved-display');
+      if (savedLabel) {
+        savedLabel.textContent = savedNorm ? savedNorm + " (" + maskPhone(savedNorm) + ")" : "";
+      }
+
+      // Toggle method
+      document.getElementById('pmethod_cc').addEventListener('change', () => {
+        pmethodHidden.value = 'cc';
+        momoSection.style.display = 'none';
+      });
+      document.getElementById('pmethod_momo').addEventListener('change', () => {
+        pmethodHidden.value = 'momo';
+        momoSection.style.display = 'block';
+        // default selection when user has a saved number
+        const useSaved = document.getElementById('momo_use_saved');
+        const useNew = document.getElementById('momo_use_new');
+        if (useSaved && savedNorm) {
+          momoNewWrapper.style.display = useNew && useNew.checked ? 'block' : 'none';
+        } else {
+          momoNewWrapper.style.display = 'block'; // no saved number; must type
+        }
+      });
+
+      // Toggle "use saved" vs "new"
+      const useSaved = document.getElementById('momo_use_saved');
+      const useNew = document.getElementById('momo_use_new');
+      if (useSaved && useNew) {
+        useSaved.addEventListener('change', () => momoNewWrapper.style.display = 'none');
+        useNew.addEventListener('change', () => momoNewWrapper.style.display = 'block');
+      }
+
+      // Validate before submit
+      document.getElementById('car-booking-form').addEventListener('submit', function(e) {
+        momoError.style.display = 'none';
+        momoError.textContent = '';
+        momoMsisdnHidden.value = '';
+
+        if (pmethodHidden.value === 'momo') {
+          let chosen = '';
+          if (useSaved && useSaved.checked && savedNorm) {
+            chosen = savedNorm;
+          } else {
+            const norm = normalizeMsisdn(momoNumberInput ? momoNumberInput.value : '');
+            if (!looksLikeRwMomo(norm)) {
+              e.preventDefault();
+              momoError.textContent = "Please enter a valid Rwandan MoMo number (078/079/072/073 or 25078/25079/25072/25073).";
+              momoError.style.display = 'block';
+              if (momoNumberInput) momoNumberInput.focus();
+              return false;
             }
+            chosen = norm;
+          }
+          momoMsisdnHidden.value = chosen;
+        }
+      });
 
-            checkInInput.addEventListener("change", function () {
-                checkOutInput.setAttribute("min", checkInInput.value);
-                calculateTotal();
-            });
-
-            checkOutInput.addEventListener("change", calculateTotal);
-        });
-    </script>
+      // Dates
+      const today = new Date().toISOString().split("T")[0];
+      checkInInput.setAttribute("min", today);
+      checkOutInput.setAttribute("min", today);
+      checkInInput.addEventListener("change", function () {
+        checkOutInput.setAttribute("min", checkInInput.value);
+        calcTotal();
+      });
+      checkOutInput.addEventListener("change", calcTotal);
+    })();
+  </script>
 </div>
