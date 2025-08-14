@@ -1,16 +1,15 @@
 import json
 import logging
-from payment.utils import *
-from payment.models import *
 from django.conf import settings
 from django.urls import reverse
-from urllib.parse import urljoin
 from django.contrib import messages
 from typing import Any, Dict, Optional
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import JsonResponse, HttpResponseBadRequest
+from payment.utils import *
+from payment.models import *
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +79,7 @@ def _log_kpay_context(event: str, *, request, refid: str, amount: Any,
         json.dumps(data, ensure_ascii=False) if isinstance(data, (dict, list)) else str(data),
     )
 
+
 @login_required
 def payRoomBooking(request, refid):
     payment = get_object_or_404(RoomPayment, refid=refid)
@@ -96,10 +96,8 @@ def payRoomBooking(request, refid):
     if payment.checkout_url and payment.provider_tid:
         return redirect(payment.checkout_url)
 
-    # Read method (& optional user-entered MoMo) from querystring
-    pmethod = (request.GET.get("method", "momo") or "momo").lower()
-    msisdn_override = (request.GET.get("msisdn") or "").strip()
-    chosen_phone = msisdn_override or getattr(payment.booking.user, "phone_number", "") or ""
+    # Pick payment method from query (?method=cc for cards), default momo
+    pmethod = request.GET.get("method", "momo")
 
     try:
         status_code, data = create_kpay_payment(
@@ -109,7 +107,7 @@ def payRoomBooking(request, refid):
             details=f"Room booking {payment.booking.room.hotel.name} - {payment.booking.room.name}",
             customer_email=payment.booking.user.email or "",
             customer_name=getattr(payment.booking.user, "name", "") or payment.booking.user.get_username(),
-            customer_phone=chosen_phone,  # <-- use override if provided
+            customer_phone=getattr(payment.booking.user, "phone_number", "") or "",
             pmethod=pmethod,
         )
     except Exception as e:
@@ -119,34 +117,29 @@ def payRoomBooking(request, refid):
         messages.error(request, f"Payment error while contacting gateway: {e}")
         return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
 
-    # Validate gateway reply
+    # Expect retcode == 0 and presence of url & tid
     retcode = (data or {}).get("retcode") if isinstance(data, dict) else None
     tid = (data or {}).get("tid") if isinstance(data, dict) else None
-    raw_url = (data or {}).get("url") if isinstance(data, dict) else None
+    url = (data or {}).get("url") if isinstance(data, dict) else None
 
-    # Sanitize & repair checkout URL
-    checkout_url = (raw_url or "").strip()
-    if tid and (not checkout_url or not checkout_url.startswith("http")):
-        # Reconstruct as a safe fallback, e.g. https://pay.esicia.com/checkout/<tid>
-        checkout_url = urljoin(KPAY_BASE_URL, f"checkout/{tid}")
-
-    if status_code != 200 or retcode not in (0, "0") or not tid or not checkout_url:
+    if status_code != 200 or retcode not in (0, "0") or not tid or not url:
         reason = _human_kpay_error(status_code, data)
         _log_kpay_context("create-failed", request=request, refid=payment.refid,
                           amount=payment.booking.total_price, pmethod=pmethod, model_payment=payment,
                           data=data, status_code=status_code)
         messages.error(request, f"Failed to initiate payment: {reason}")
+        # Optional: hint when method mismatch is common
         if pmethod != "cc":
             messages.info(request, "Tip: try paying with cards (?method=cc) if you intended bank cards.")
         return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
 
     # Success
     payment.provider_tid = tid
-    payment.checkout_url = checkout_url
+    payment.checkout_url = url
     payment.raw = data
     payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
 
-    return redirect(checkout_url)
+    return redirect(url)
 
 
 @login_required
@@ -162,10 +155,7 @@ def payCarBooking(request, refid):
     if payment.checkout_url and payment.provider_tid:
         return redirect(payment.checkout_url)
 
-    # Read method (& optional user-entered MoMo) from querystring
-    pmethod = (request.GET.get("method", "momo") or "momo").lower()
-    msisdn_override = (request.GET.get("msisdn") or "").strip()
-    chosen_phone = msisdn_override or getattr(payment.booking.user, "phone_number", "") or ""
+    pmethod = request.GET.get("method", "momo")
 
     try:
         status_code, data = create_kpay_payment(
@@ -175,7 +165,7 @@ def payCarBooking(request, refid):
             details=f"Car booking - {payment.booking.car.name}",
             customer_email=payment.booking.user.email or "",
             customer_name=getattr(payment.booking.user, "name", "") or payment.booking.user.get_username(),
-            customer_phone=chosen_phone,  # <-- use override if provided
+            customer_phone=getattr(payment.booking.user, "phone_number", "") or "",
             pmethod=pmethod,
         )
     except Exception as e:
@@ -187,14 +177,9 @@ def payCarBooking(request, refid):
 
     retcode = (data or {}).get("retcode") if isinstance(data, dict) else None
     tid = (data or {}).get("tid") if isinstance(data, dict) else None
-    raw_url = (data or {}).get("url") if isinstance(data, dict) else None
+    url = (data or {}).get("url") if isinstance(data, dict) else None
 
-    # Sanitize & repair checkout URL
-    checkout_url = (raw_url or "").strip()
-    if tid and (not checkout_url or not checkout_url.startswith("http")):
-        checkout_url = urljoin(KPAY_BASE_URL, f"checkout/{tid}")
-
-    if status_code != 200 or retcode not in (0, "0") or not tid or not checkout_url:
+    if status_code != 200 or retcode not in (0, "0") or not tid or not url:
         reason = _human_kpay_error(status_code, data)
         _log_kpay_context("create-failed", request=request, refid=payment.refid,
                           amount=payment.booking.total_price, pmethod=pmethod, model_payment=payment,
@@ -205,11 +190,12 @@ def payCarBooking(request, refid):
         return redirect('car:carDetails', id=payment.booking.car.id)
 
     payment.provider_tid = tid
-    payment.checkout_url = checkout_url
+    payment.checkout_url = url
     payment.raw = data
     payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
 
-    return redirect(checkout_url)
+    return redirect(url)
+
 
 @csrf_exempt
 def kpay_webhook(request):

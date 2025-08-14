@@ -1,9 +1,10 @@
 """
 KPay client utilities for Pluto Booking.
 
-- CARD checkout is available; MoMo requires a valid Rwandan MSISDN.
-- Normalize MSISDN (Rwanda): accepts 078/079/072/073 (local) or 25078/25079/25072/25073 (intl).
-- Do NOT auto-switch methods: if MoMo number is invalid, the caller must handle it.
+- Uses CARD checkout as the default (first option).
+- Normalizes MSISDN (Rwanda): accepts 07... or 2507..., strips non-digits.
+- Uses MoMo only when the number is a valid Rwandan mobile (078/072/073).
+- Provides create_kpay_payment(...) and check_kpay_status(...).
 """
 
 import os
@@ -19,15 +20,16 @@ from django.urls import reverse
 KPAY_BASE_URL = os.getenv("KPAY_BASE_URL", "https://pay.esicia.com").rstrip("/") + "/"
 KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
 KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
-KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")
-KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")
+KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")  # e.g. "01", "02"
+KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")          # Provided by KPay
 KPAY_LOGO_URL = os.getenv("KPAY_LOGO_URL", "")
 
+# Bank/operator codes
 BANK_MTN = os.getenv("KPAY_BANK_ID_MTN", "63510")
 BANK_AIRTEL = os.getenv("KPAY_BANK_ID_AIRTEL", "63514")
 BANK_CARDS = os.getenv("KPAY_BANK_ID_CARDS", "000")
 
-SITE_URL = os.getenv("SITE_URL")
+SITE_URL = os.getenv("SITE_URL")  # e.g. https://your-domain.com
 
 SESSION = requests.Session()
 SESSION.auth = (KPAY_USERNAME, KPAY_PASSWORD)
@@ -67,38 +69,26 @@ def normalize_msisdn(raw: Optional[str]) -> str:
 
 def looks_like_rw_momo(msisdn: str) -> bool:
     """
-    Valid Rwanda MoMo international prefixes:
-    MTN:    25078..., 25079...
-    Airtel: 25072..., 25073...
+    Rwandan mobile money numbers start with 25007 and must be one of:
+    25078..., 25079..., 25072..., 25073...
     """
-    if not msisdn or len(msisdn) != 12:
+    if not msisdn.startswith("25007"):
         return False
-    return msisdn.startswith(("25072", "25073", "25078", "25079"))
-
-
-def validate_and_normalize_momo(raw: Optional[str]) -> Tuple[bool, str, str]:
-    """
-    Validate a MoMo number and return (ok, normalized, error_message).
-    """
-    norm = normalize_msisdn(raw or "")
-    if looks_like_rw_momo(norm):
-        return True, norm, ""
-    return (
-        False,
-        "",
-        "Invalid Mobile Money number. Use 078/079/072/073 (local) or 25078/25079/25072/25073 (international).",
-    )
+    p3 = msisdn[3:6]
+    return p3 in ("078", "079", "072", "073")
 
 
 def _pick_bank_id(msisdn: str, pmethod: str) -> str:
     if pmethod == "cc":
         return BANK_CARDS
-    # detect operator by intl prefix
-    if msisdn.startswith(("25072", "25073")):
+    # Airtel 072/073; MTN 078/079
+    p3 = msisdn[3:6] if len(msisdn) >= 6 else ""
+    if p3 in ("072", "073"):
         return BANK_AIRTEL
-    if msisdn.startswith(("25078", "25079")):
+    if p3 in ("078", "079"):
         return BANK_MTN
-    return BANK_MTN  # default if uncertain
+    # Default to MTN when unsure (KPay ignores for cards anyway)
+    return BANK_MTN
 
 
 # ----- KPay API calls -----
@@ -111,33 +101,32 @@ def create_kpay_payment(
     customer_email: str,
     customer_name: str,
     customer_phone: Optional[str],
-    pmethod: str = "cc",  # caller chooses: "cc" | "momo"
+    pmethod: str = "cc",  # ✅ default to cards
 ) -> Tuple[int, Dict[str, Any]]:
     """
     Create a payment on KPay.
 
     Returns:
-        (status_code, dict) — dict contains retcode==0, tid, url on success.
+        (status_code, dict) — dict should contain retcode==0, tid, url on success.
 
-    NOTE: If pmethod=="momo" the caller must pass a valid Rwandan MoMo MSISDN.
-    We validate here and return 400 + helpful message if invalid.
+    Behavior:
+    - Default is CARD checkout (pmethod='cc').
+    - If pmethod=='momo' but MSISDN is not a valid Rwanda MoMo, we auto-switch to cards.
     """
+    # Normalize and decide final method
     msisdn = normalize_msisdn(customer_phone or "")
-
-    if pmethod == "momo":
-        ok, normalized, err = validate_and_normalize_momo(msisdn)
-        if not ok:
-            return 400, {"error": "invalid_msisdn", "message": err}
-        msisdn = normalized
+    if pmethod == "momo" and not looks_like_rw_momo(msisdn):
+        pmethod = "cc"  # fallback to cards
 
     bankid = _pick_bank_id(msisdn, pmethod)
 
+    # Callback URLs
     returl = _abs_url(request, "payment:kpay_webhook")
     redirecturl = _abs_url(request, "payment:kpay_return")
 
     payload: Dict[str, Any] = {
         "action": "pay",
-        "msisdn": msisdn or "250780000000",  # required by KPay, ignored for cards
+        "msisdn": msisdn or "250780000000",  # required by KPay; ignored for cards
         "email": customer_email or "",
         "details": details,
         "refid": refid,
@@ -145,7 +134,7 @@ def create_kpay_payment(
         "currency": "RWF",
         "cname": customer_name or "",
         "cnumber": KPAY_CNUMBER,
-        "pmethod": pmethod,                  # 'momo' or 'cc'
+        "pmethod": pmethod,                  # cc | momo | bank | spenn | smartcash
         "retailerid": KPAY_RETAILER_ID,
         "returl": returl,
         "redirecturl": redirecturl,
