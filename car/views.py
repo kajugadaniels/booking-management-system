@@ -101,9 +101,19 @@ def _is_customer_user(user):
     return user.is_authenticated and isinstance(user, UserModel)
 
 def carDetails(request, id):
-    # Local imports keep this function self-contained if top imports aren't yet updated.
+    """
+    Car details + booking + review.
+
+    - Accepts payment method selection from the booking form:
+      * pmethod_choice: 'cc' or 'momo'
+      * momo_msisdn: optional, validated when pmethod_choice == 'momo'
+    - On valid booking, creates a CarPayment and redirects to the payment step
+      with the chosen method (and msisdn if MoMo).
+    """
+    # Local imports keep this function self-contained even if module imports lag behind.
     from urllib.parse import urlencode
-    from payment.utils import validate_and_normalize_momo  # server-side safety
+    from django.conf import settings
+    from payment.utils import validate_and_normalize_momo  # (ok: bool, normalized: str, err: str)
 
     site_settings = Setting.objects.first()
     car = get_object_or_404(Car, id=id)
@@ -115,11 +125,13 @@ def carDetails(request, id):
     car_brand = car.car_brand
     similar_cars = Car.objects.filter(car_brand=car_brand, is_available=True).exclude(id=car.id)[:7]
 
+    # Only allow our customer user model to post reviews/bookings
     is_customer = request.user.is_authenticated and isinstance(request.user, UserModel)
     review_form = CarReviewForm() if is_customer else None
     booking_form = CarBookingForm() if is_customer else None
 
     if request.method == 'POST':
+        # If not a customer user, bounce to login (with return path)
         if not is_customer:
             messages.error(request, "Please sign in with your customer account to continue.")
             login_url = f"{reverse('auth:getLogin')}?next={request.path}"
@@ -167,21 +179,24 @@ def carDetails(request, id):
                     booking.total_price = days * car.price_per_day
                     booking.save()
 
+                    # Create our internal payment reference
                     refid = str(uuid.uuid4()).replace("-", "")
                     CarPayment.objects.create(booking=booking, refid=refid, status='pending')
                     request.session['recent_refid'] = refid
 
-                    # Read method + optional msisdn from the form
-                    pmethod_post = (request.POST.get("pmethod") or "cc").lower()
+                    # Read method + optional msisdn from the form (set by the booking widget JS)
+                    pmethod_choice = (request.POST.get("pmethod_choice") or "cc").lower()
                     msisdn_post = (request.POST.get("momo_msisdn") or "").strip()
 
-                    # Server-side validation for MoMo (frontend already validates)
-                    query = {"method": pmethod_post}
-                    if pmethod_post == "momo":
+                    # Build query for the payment step
+                    query = {"method": pmethod_choice}
+
+                    if pmethod_choice == "momo":
+                        # Server-side validation/normalization for safety
                         ok, normalized, err = validate_and_normalize_momo(msisdn_post)
                         if not ok:
-                            messages.error(request, err)
-                            # Re-render page with form + errors
+                            messages.error(request, err or "Please provide a valid Rwanda Mobile Money number (078/079/072/073).")
+                            # Re-render with context so the user can correct the number
                             context = {
                                 'settings': site_settings,
                                 'car': car,
@@ -195,7 +210,16 @@ def carDetails(request, id):
                                 'is_customer': is_customer,
                             }
                             return render(request, 'pages/cars/show.html', context)
+
                         query["msisdn"] = normalized
+
+                        # Optionally persist normalized phone on profile (non-blocking)
+                        try:
+                            if getattr(request.user, "phone_number", "") != normalized:
+                                request.user.phone_number = normalized
+                                request.user.save(update_fields=["phone_number"])
+                        except Exception:
+                            pass  # don't break booking if saving profile fails
 
                     # Emails
                     user_subject = "Your Car Booking Has Been Received"
@@ -216,6 +240,7 @@ def carDetails(request, id):
                     pay_url = reverse('payment:payCarBooking', kwargs={'refid': refid})
                     return redirect(f"{pay_url}?{urlencode(query)}")
 
+    # ---- Render page ----
     context = {
         'settings': site_settings,
         'car': car,
