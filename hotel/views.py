@@ -292,4 +292,5 @@ def roomDetails(request, hotel_id, room_id):
         'booking_form': booking_form,
         'refid': recent_refid,
     }
+
     return render(request, 'pages/hotels/rooms/show.html', context)
