@@ -135,23 +135,17 @@
     const momoError = document.getElementById('momo-error');
     const savedRaw = "{{ user.phone_number|default:'' }}";
 
+    // ---- Phone helpers (mirror server logic) ----
     function normalizeMsisdn(raw) {
-      if (!raw) return "";
-      const digits = ("" + raw).replace(/\D/g, "");
-      if (digits.startsWith("250")) return digits;
-      if (digits.startsWith("07")) return "250" + digits;
+      const digits = (raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('250')) return digits;
+      if (digits.startsWith('07')) return '250' + digits;
       return digits;
     }
-
     function looksLikeRwMomo(msisdn) {
-      return msisdn.length === 12 && (
-        msisdn.startsWith("25072") ||
-        msisdn.startsWith("25073") ||
-        msisdn.startsWith("25078") ||
-        msisdn.startsWith("25079")
-      );
+      return /^2507(2|3|8|9)\d{7}$/.test(msisdn);
     }
-
     function maskPhone(s) {
       if (!s) return "";
       if (s.length <= 4) return "•".repeat(s.length);
@@ -177,7 +171,7 @@
     checkOutInput.addEventListener("change", calculateTotal);
 
     guestsInput.addEventListener("input", function () {
-      let val = parseInt(guestsInput.value);
+      let val = parseInt(guestsInput.value, 10);
       if (val > maxGuests) {
         guestsInput.value = maxGuests;
         alert(`This room only allows up to ${maxGuests} guest${maxGuests > 1 ? 's' : ''}.`);
@@ -190,6 +184,7 @@
     const savedNorm = normalizeMsisdn(savedRaw);
     const savedLabel = document.getElementById('momo-saved-display');
     if (savedLabel) {
+      // show masked normalized number
       savedLabel.textContent = savedNorm ? savedNorm + " (" + maskPhone(savedNorm) + ")" : "";
     }
 
@@ -198,6 +193,8 @@
     pmCC.addEventListener('change', () => {
       pmethodHidden.value = 'cc';
       momoSection.style.display = 'none';
+      momoError.style.display = 'none';
+      momoError.textContent = '';
     });
     pmMomo.addEventListener('change', () => {
       pmethodHidden.value = 'momo';
@@ -209,13 +206,23 @@
       } else {
         momoNewWrapper.style.display = 'block';
       }
+      momoError.style.display = 'none';
+      momoError.textContent = '';
     });
 
     const useSaved = document.getElementById('momo_use_saved');
     const useNew = document.getElementById('momo_use_new');
     if (useSaved && useNew) {
-      useSaved.addEventListener('change', () => momoNewWrapper.style.display = 'none');
-      useNew.addEventListener('change', () => momoNewWrapper.style.display = 'block');
+      useSaved.addEventListener('change', () => {
+        momoNewWrapper.style.display = 'none';
+        momoError.style.display = 'none';
+        momoError.textContent = '';
+      });
+      useNew.addEventListener('change', () => {
+        momoNewWrapper.style.display = 'block';
+        momoError.style.display = 'none';
+        momoError.textContent = '';
+      });
     }
 
     // final validation before submit
@@ -232,7 +239,7 @@
           const norm = normalizeMsisdn(momoNumberInput ? momoNumberInput.value : '');
           if (!looksLikeRwMomo(norm)) {
             e.preventDefault();
-            momoError.textContent = "Please enter a valid Rwandan MoMo number (078/079/072/073 or 25078/25079/25072/25073).";
+            momoError.textContent = "Please enter a valid Rwandan MoMo number (078/079/072/073 or 25078/25079/25072/25073). Example: 0781234567 or 250781234567.";
             momoError.style.display = 'block';
             if (momoNumberInput) momoNumberInput.focus();
             return false;
