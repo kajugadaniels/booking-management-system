@@ -252,3 +252,19 @@ DATA_UPLOAD_MAX_NUMBER_FIELDS = int(os.getenv("DATA_UPLOAD_MAX_NUMBER_FIELDS", 1
 # Optional: place temp uploads in a known path (ensure it exists & writable)
 FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", os.path.join(BASE_DIR, "tmp"))
 os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
+
+# --- KPay configuration ---
+KPAY_ENV = os.getenv("KPAY_ENV", "sandbox").lower()  # 'sandbox' or 'live'
+KPAY_BASE_URL = "https://pay.esicia.com/" if KPAY_ENV == "sandbox" else "https://pay.esicia.rw/"
+
+KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
+KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
+KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")
+
+# Your public endpoints (update to your real domain)
+KPAY_RETURL = os.getenv("KPAY_RETURL", "https://plutobooking.com/payment/kpay/webhook/")
+KPAY_REDIRECT_URL = os.getenv("KPAY_REDIRECT_URL", "https://plutobooking.com/payment/kpay/redirect/")
+
+# Optional request timeouts
+KPAY_CONNECT_TIMEOUT = float(os.getenv("KPAY_CONNECT_TIMEOUT", "5"))
+KPAY_READ_TIMEOUT = float(os.getenv("KPAY_READ_TIMEOUT", "20"))
