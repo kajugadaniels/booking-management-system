@@ -95,7 +95,7 @@ def _start_and_route(
         if not ok:
             return render(
                 request,
-                "payment/processing.html",
+                "pages/payment/processing.html",
                 {
                     "refid": refid,
                     "mode": "momo",
@@ -132,7 +132,7 @@ def _start_and_route(
     # Network / API error
     if status_code >= 400:
         ctx = {"refid": refid, "mode": pmethod, "error": data.get("message") or "Payment could not be created."}
-        return render(request, "payment/processing.html", ctx, status=502)
+        return render(request, "pages/payment/processing.html", ctx, status=502)
 
     # KPay immediate success (rare)
     if statusid == "01":
@@ -144,10 +144,10 @@ def _start_and_route(
         if checkout:
             return HttpResponseRedirect(checkout)
         # Fallback: no URL; show processing & poll
-        return render(request, "payment/processing.html", {"refid": refid, "mode": "cc"})
+        return render(request, "pages/payment/processing.html", {"refid": refid, "mode": "cc"})
 
     # MoMo -> show processing page, polling will complete
-    return render(request, "payment/processing.html", {"refid": refid, "mode": "momo"})
+    return render(request, "pages/payment/processing.html", {"refid": refid, "mode": "momo"})
 
 
 # ===== Entry points used by car.views / hotel.views =====
@@ -289,8 +289,8 @@ def kpay_redirect(request):
 # ===== Final simple pages =====
 
 def payment_success(request):
-    return render(request, "payment/success.html", {"refid": request.GET.get("refid", "")})
+    return render(request, "pages/payment/success.html", {"refid": request.GET.get("refid", "")})
 
 
 def payment_failed(request):
-    return render(request, "payment/failed.html", {"refid": request.GET.get("refid", "")})
+    return render(request, "pages/payment/failed.html", {"refid": request.GET.get("refid", "")})
