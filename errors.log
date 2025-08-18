@@ -80,3 +80,147 @@ Traceback (most recent call last):
                          ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
 TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
 "GET /payment/kpay/status/da47e2c76a8f440992c745963d8b8ff8/ HTTP/1.1" 500 88374
+Internal Server Error: /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 337, in kpay_status_api
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"GET /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/ HTTP/1.1" 500 88374
+Internal Server Error: /payment/car/9fe894f21e234083b8c52b3bbe5cd813/pay/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 239, in payCarBooking
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"POST /payment/car/9fe894f21e234083b8c52b3bbe5cd813/pay/ HTTP/1.1" 500 90628
+Internal Server Error: /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 337, in kpay_status_api
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"GET /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/ HTTP/1.1" 500 88374
+Internal Server Error: /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 337, in kpay_status_api
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"GET /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/ HTTP/1.1" 500 88372
+Internal Server Error: /payment/car/9fe894f21e234083b8c52b3bbe5cd813/pay/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 239, in payCarBooking
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"POST /payment/car/9fe894f21e234083b8c52b3bbe5cd813/pay/ HTTP/1.1" 500 90650
+Internal Server Error: /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 337, in kpay_status_api
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"GET /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/ HTTP/1.1" 500 88374
+Internal Server Error: /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 337, in kpay_status_api
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"GET /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/ HTTP/1.1" 500 88374
+Internal Server Error: /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 337, in kpay_status_api
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"GET /payment/kpay/status/9fe894f21e234083b8c52b3bbe5cd813/ HTTP/1.1" 500 88374
+Internal Server Error: /payment/car/9fe894f21e234083b8c52b3bbe5cd813/pay/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 239, in payCarBooking
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 81, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"POST /payment/car/9fe894f21e234083b8c52b3bbe5cd813/pay/ HTTP/1.1" 500 90602
