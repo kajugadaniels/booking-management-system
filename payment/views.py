@@ -1,150 +1,98 @@
-import json
-import logging
-from django.conf import settings
-from django.urls import reverse
+import os
+from payment.utils import *
+from payment.models import *
+from dotenv import load_dotenv
 from django.contrib import messages
-from typing import Any, Dict, Optional
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
-from django.http import JsonResponse, HttpResponseBadRequest
-from payment.utils import *
-from payment.models import *
+from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseForbidden
 
-logger = logging.getLogger(__name__)
+load_dotenv()
 
+KPAY_WEBHOOK_TOKEN = os.getenv("KPAY_WEBHOOK_TOKEN", "")
 
-def _human_kpay_error(status_code: Optional[int], data: Any) -> str:
+def _update_payment_from_status(model_obj, status_json: dict) -> None:
     """
-    Build a human-readable reason using the most informative KPay fields.
-    We intentionally include retcode and HTTP status for quick diagnosis.
+    Update our Payment row based on KPay canonical status payload.
+    Expected fields: statusid ("01" success), momtransactionid, payaccount, tid.
     """
-    parts = []
+    statusid = str(status_json.get("statusid", "")).zfill(2)
+    model_obj.provider_tid = status_json.get("tid") or model_obj.provider_tid
+    model_obj.provider_txn_id = status_json.get("momtransactionid") or model_obj.provider_txn_id
+    model_obj.pay_account = status_json.get("payaccount") or model_obj.pay_account
 
-    if isinstance(data, dict):
-        # Prefer KPay's textual reasons first
-        for key in ("statusdesc", "message", "error", "reply", "resultdesc", "result"):
-            val = data.get(key)
-            if val:
-                parts.append(str(val))
-
-        # Add structured hints
-        if "retcode" in data and data["retcode"] not in (0, "0", None):
-            parts.append(f"retcode={data['retcode']}")
-        if "tid" in data and data["tid"]:
-            parts.append(f"tid={data['tid']}")
-        if "refid" in data and data["refid"]:
-            parts.append(f"refid={data['refid']}")
-    else:
-        parts.append("Unexpected/empty response from gateway")
-
-    if status_code and status_code != 200:
-        parts.append(f"HTTP {status_code}")
-
-    # De-duplicate and join
-    seen = set()
-    uniq = []
-    for p in parts:
-        if p and p not in seen:
-            uniq.append(p)
-            seen.add(p)
-    return " | ".join(uniq) or "Unknown error from payment gateway."
-
-
-def _log_kpay_context(event: str, *, request, refid: str, amount: Any,
-                      pmethod: str, model_payment, data: Any = None, status_code: Optional[int] = None):
-    """
-    Centralized, structured logging to errors.log.
-    """
-    user = getattr(request, "user", None)
-    try:
-        if isinstance(model_payment, RoomPayment):
-            subject = f"Room {model_payment.booking.room.hotel.name} / {model_payment.booking.room.name}"
-        elif isinstance(model_payment, CarPayment):
-            subject = f"Car {model_payment.booking.car.name}"
-        else:
-            subject = "Unknown"
-    except Exception:
-        subject = "Unknown"
-
-    logger.error(
-        "[KPay:%s] refid=%s pmethod=%s amount=%s user=%s subject=%s status_code=%s data=%s",
-        event,
-        refid,
-        pmethod,
-        amount,
-        getattr(user, "email", None) or getattr(user, "username", None),
-        subject,
-        status_code,
-        json.dumps(data, ensure_ascii=False) if isinstance(data, (dict, list)) else str(data),
-    )
-
+    if statusid == "01":
+        model_obj.status = "success"
+    elif statusid == "02":
+        model_obj.status = "failed"
+    # else: other error codes → keep as pending or set failed based on your preference
+    model_obj.save(update_fields=["provider_tid", "provider_txn_id", "pay_account", "status", "updated_at"])
 
 @login_required
-def payRoomBooking(request, refid):
-    payment = get_object_or_404(RoomPayment, refid=refid)
+def payRoomBooking(request, invoice_number):
+    """
+    Start / resume KPay flow for a room booking.
+    - Creates a KPay payment session and redirects the user to KPay checkout.
+    - If KPay instantly marks as successful, we finalize and send user back to room page.
+    """
+    payment = get_object_or_404(RoomPayment, invoice_number=invoice_number)
 
     # Ensure the logged-in user owns the booking
     if payment.booking.user != request.user:
         return redirect('base:home')
 
-    # If already processed, bounce
+    # Already processed? Back to room.
     if payment.status != 'pending':
         return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
 
-    # If we already created a KPay charge, just send the user back to checkout
-    if payment.checkout_url and payment.provider_tid:
-        return redirect(payment.checkout_url)
+    booking = payment.booking
+    user = booking.user
 
-    # Pick payment method from query (?method=cc for cards), default momo
-    pmethod = request.GET.get("method", "momo")
+    # Build “details” for the gateway
+    details = f"Room booking at {booking.room.hotel.name} for {user.name}"
 
-    try:
-        status_code, data = create_kpay_payment(
-            request=request,
-            refid=payment.refid,
-            amount=int(payment.booking.total_price),
-            details=f"Room booking {payment.booking.room.hotel.name} - {payment.booking.room.name}",
-            customer_email=payment.booking.user.email or "",
-            customer_name=getattr(payment.booking.user, "name", "") or payment.booking.user.get_username(),
-            customer_phone=getattr(payment.booking.user, "phone_number", "") or "",
-            pmethod=pmethod,
-        )
-    except Exception as e:
-        _log_kpay_context("create-exception", request=request, refid=payment.refid,
-                          amount=payment.booking.total_price, pmethod=pmethod, model_payment=payment,
-                          data={"exception": repr(e)})
-        messages.error(request, f"Payment error while contacting gateway: {e}")
-        return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
+    # KPay init (momo by default). If you want card, pass pmethod='cc' and bank BANK_CARDS.
+    result = initiate_payment(
+        request,
+        refid=payment.invoice_number,                    # we store our refid as invoice_number
+        amount=int(booking.total_price),                 # docs require integer RWF
+        details=details,
+        email=user.email or "noemail@example.com",
+        cname=getattr(user, 'name', user.email or "Guest"),
+        msisdn=(getattr(user, 'phone_number', None) or "0780000000"),
+        pmethod=request.GET.get("pmethod", "momo"),
+        bankid=request.GET.get("bankid", None),
+    )
 
-    # Expect retcode == 0 and presence of url & tid
-    retcode = (data or {}).get("retcode") if isinstance(data, dict) else None
-    tid = (data or {}).get("tid") if isinstance(data, dict) else None
-    url = (data or {}).get("url") if isinstance(data, dict) else None
+    # Persist provider tid if provided
+    if result.tid and not payment.provider_tid:
+        payment.provider_tid = result.tid
+        payment.save(update_fields=["provider_tid", "updated_at"])
 
-    if status_code != 200 or retcode not in (0, "0") or not tid or not url:
-        reason = _human_kpay_error(status_code, data)
-        _log_kpay_context("create-failed", request=request, refid=payment.refid,
-                          amount=payment.booking.total_price, pmethod=pmethod, model_payment=payment,
-                          data=data, status_code=status_code)
-        messages.error(request, f"Failed to initiate payment: {reason}")
-        # Optional: hint when method mismatch is common
-        if pmethod != "cc":
-            messages.info(request, "Tip: try paying with cards (?method=cc) if you intended bank cards.")
-        return redirect('hotel:roomDetails', hotel_id=payment.booking.room.hotel.id, room_id=payment.booking.room.id)
+    # If we got a checkout URL, send the user there
+    if result.checkout_url:
+        return redirect(result.checkout_url)
 
-    # Success
-    payment.provider_tid = tid
-    payment.checkout_url = url
-    payment.raw = data
-    payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
+    # If result returned immediate “statusid”
+    status_json = result.raw
+    if "statusid" in status_json:
+        _update_payment_from_status(payment, status_json)
+        if payment.status == "success":
+            messages.success(request, "Payment successful. Thank you!")
+        else:
+            messages.error(request, f"Payment failed: {status_json.get('statusdesc', 'Unknown error')}")
+    else:
+        messages.error(request, "Unable to start payment. Please try again.")
 
-    return redirect(url)
-
+    return redirect('hotel:roomDetails', hotel_id=booking.room.hotel.id, room_id=booking.room.id)
 
 @login_required
-def payCarBooking(request, refid):
-    payment = get_object_or_404(CarPayment, refid=refid)
+def payCarBooking(request, invoice_number):
+    """
+    Start / resume KPay flow for a car booking.
+    """
+    payment = get_object_or_404(CarPayment, invoice_number=invoice_number)
 
     if payment.booking.user != request.user:
         return redirect('base:home')
@@ -152,203 +100,109 @@ def payCarBooking(request, refid):
     if payment.status != 'pending':
         return redirect('car:carDetails', id=payment.booking.car.id)
 
-    if payment.checkout_url and payment.provider_tid:
-        return redirect(payment.checkout_url)
+    booking = payment.booking
+    user = booking.user
+    details = f"Car booking ({booking.car.name}) for {user.name}"
 
-    pmethod = request.GET.get("method", "momo")
+    result = initiate_payment(
+        request,
+        refid=payment.invoice_number,
+        amount=int(booking.total_price),
+        details=details,
+        email=user.email or "noemail@example.com",
+        cname=getattr(user, 'name', user.email or "Guest"),
+        msisdn=(getattr(user, 'phone_number', None) or "0780000000"),
+        pmethod=request.GET.get("pmethod", "momo"),
+        bankid=request.GET.get("bankid", None),
+    )
 
-    try:
-        status_code, data = create_kpay_payment(
-            request=request,
-            refid=payment.refid,
-            amount=int(payment.booking.total_price),
-            details=f"Car booking - {payment.booking.car.name}",
-            customer_email=payment.booking.user.email or "",
-            customer_name=getattr(payment.booking.user, "name", "") or payment.booking.user.get_username(),
-            customer_phone=getattr(payment.booking.user, "phone_number", "") or "",
-            pmethod=pmethod,
-        )
-    except Exception as e:
-        _log_kpay_context("create-exception", request=request, refid=payment.refid,
-                          amount=payment.booking.total_price, pmethod=pmethod, model_payment=payment,
-                          data={"exception": repr(e)})
-        messages.error(request, f"Payment error while contacting gateway: {e}")
-        return redirect('car:carDetails', id=payment.booking.car.id)
+    if result.tid and not payment.provider_tid:
+        payment.provider_tid = result.tid
+        payment.save(update_fields=["provider_tid", "updated_at"])
 
-    retcode = (data or {}).get("retcode") if isinstance(data, dict) else None
-    tid = (data or {}).get("tid") if isinstance(data, dict) else None
-    url = (data or {}).get("url") if isinstance(data, dict) else None
+    if result.checkout_url:
+        return redirect(result.checkout_url)
 
-    if status_code != 200 or retcode not in (0, "0") or not tid or not url:
-        reason = _human_kpay_error(status_code, data)
-        _log_kpay_context("create-failed", request=request, refid=payment.refid,
-                          amount=payment.booking.total_price, pmethod=pmethod, model_payment=payment,
-                          data=data, status_code=status_code)
-        messages.error(request, f"Failed to initiate payment: {reason}")
-        if pmethod != "cc":
-            messages.info(request, "Tip: try paying with cards (?method=cc) if you intended bank cards.")
-        return redirect('car:carDetails', id=payment.booking.car.id)
+    status_json = result.raw
+    if "statusid" in status_json:
+        _update_payment_from_status(payment, status_json)
+        if payment.status == "success":
+            messages.success(request, "Payment successful. Thank you!")
+        else:
+            messages.error(request, f"Payment failed: {status_json.get('statusdesc', 'Unknown error')}")
+    else:
+        messages.error(request, "Unable to start payment. Please try again.")
 
-    payment.provider_tid = tid
-    payment.checkout_url = url
-    payment.raw = data
-    payment.save(update_fields=["provider_tid", "checkout_url", "raw"])
-
-    return redirect(url)
-
+    return redirect('car:carDetails', id=booking.car.id)
 
 @csrf_exempt
 def kpay_webhook(request):
     """
-    KPay posts async updates here (statusid '01' = success).
-    We must reply with {"tid": "...", "refid": "...", "reply": "OK"} after processing.
+    Asynchronous postback (returl) from KPay.
+    We *verify* the transaction via check_status (as recommended by KPay docs)
+    before updating our DB, and we return the expected {"reply":"OK"}.
     """
+    # Light protection: shared token in querystring
+    token = request.GET.get("token")
+    if KPAY_WEBHOOK_TOKEN and token != KPAY_WEBHOOK_TOKEN:
+        return HttpResponseForbidden("Invalid token")
+
     try:
         data = json.loads(request.body.decode("utf-8"))
-    except Exception as e:
-        logger.error("[KPay:webhook-parse-error] body=%r err=%r", request.body[:1000], e)
-        return HttpResponseBadRequest("invalid json")
+    except Exception:
+        return HttpResponseBadRequest("Invalid JSON")
 
-    tid = data.get("tid") or ""
-    refid = data.get("refid") or ""
-    statusid = data.get("statusid")
-    statusdesc = data.get("statusdesc", "")
-    payaccount = data.get("payaccount", "")
+    refid = data.get("refid")
+    tid = data.get("tid")
 
-    # Find payment by refid first
-    rp = RoomPayment.objects.filter(refid=refid).first()
-    cp = None if rp else CarPayment.objects.filter(refid=refid).first()
-    payment = rp or cp
+    # Determine type by refid across both tables
+    rp = RoomPayment.objects.filter(invoice_number=refid).first()
+    cp = None if rp else CarPayment.objects.filter(invoice_number=refid).first()
+    if not rp and not cp:
+        # Nothing to update, but acknowledge to avoid retries storm.
+        return JsonResponse({"tid": tid or "", "refid": refid or "", "reply": "OK"})
 
-    if not payment:
-        # Try by provider_tid
-        rp = RoomPayment.objects.filter(provider_tid=tid).first()
-        cp = None if rp else CarPayment.objects.filter(provider_tid=tid).first()
-        payment = rp or cp
+    # Canonical status (recommended) —— returns same structure as postback
+    status_json = check_status(refid=refid, tid=tid)
 
-    if not payment:
-        logger.error("[KPay:webhook-orphan] tid=%s refid=%s statusid=%s statusdesc=%s", tid, refid, statusid, statusdesc)
-        return JsonResponse({"tid": tid, "refid": refid, "reply": "OK"})
+    if rp:
+        _update_payment_from_status(rp, status_json)
+    if cp:
+        _update_payment_from_status(cp, status_json)
 
-    # Update payment record
-    if payaccount:
-        payment.pay_account = payaccount
-    payment.raw = data
-
-    if statusid == "01":
-        payment.status = "success"
-        booking = payment.booking
-        booking.status = "confirmed"
-        booking.save(update_fields=["status"])
-    else:
-        payment.status = "failed"
-
-    payment.save()
-    logger.error("[KPay:webhook-processed] tid=%s refid=%s statusid=%s statusdesc=%s", tid, refid, statusid, statusdesc)
-
-    return JsonResponse({"tid": tid, "refid": refid, "reply": "OK"})
-
-
-def _mask_account(value: str) -> str:
-    if not value:
-        return ""
-    s = str(value)
-    if len(s) <= 4:
-        return "•" * len(s)
-    return s[:2] + "•" * (len(s) - 4) + s[-2:]
-
+    # KPay expects this shape:
+    return JsonResponse({"tid": tid or status_json.get("tid", ""), "refid": refid or status_json.get("refid", ""), "reply": "OK"})
 
 @login_required
 def kpay_return(request):
     """
-    Users are redirected here by KPay after completing a checkout.
-    We re-check the status, update our records, and show a professional confirmation page.
+    Synchronous user redirect from card flows (or after momo); we double-check status and route back.
     """
-    tid = request.GET.get("tid")
     refid = request.GET.get("refid")
+    if not refid:
+        return redirect("base:home")
 
-    # 1) Locate payment safely
-    payment = (
-        RoomPayment.objects.filter(refid=refid).first()
-        or CarPayment.objects.filter(refid=refid).first()
-        or RoomPayment.objects.filter(provider_tid=tid).first()
-        or CarPayment.objects.filter(provider_tid=tid).first()
-    )
+    rp = RoomPayment.objects.filter(invoice_number=refid).select_related("booking__room__hotel").first()
+    cp = None if rp else CarPayment.objects.filter(invoice_number=refid).select_related("booking__car").first()
 
-    if not payment:
-        return render(
-            request,
-            "pages/payment/confirmation.html",
-            {
-                "status": "error",
-                "title": "Payment not found",
-                "message": "We could not locate your payment. If you already paid, please contact support.",
-                "support_email": settings.EMAIL_HOST_USER,
-            },
-            status=404,
-        )
+    if not rp and not cp:
+        messages.error(request, "Payment reference not found.")
+        return redirect("base:home")
 
-    # 2) Ask KPay for ground-truth status
-    code, data = check_kpay_status(tid=payment.provider_tid, refid=payment.refid)
-    statusid = data.get("statusid")
-    statusdesc = data.get("statusdesc") or data.get("message") or "No status message"
-    # Persist raw response for audit
-    payment.raw = data
+    status_json = check_status(refid=refid)
+    model = rp or cp
+    _update_payment_from_status(model, status_json)
 
-    # 3) Update our payment + booking
-    if statusid == "01":
-        payment.status = "success"
-        booking = payment.booking
-        booking.status = "confirmed"
-        booking.save(update_fields=["status"])
-        result_status = "success"
-        result_title = "Payment successful"
-        result_message = "Thank you! Your payment was received and your booking is confirmed."
-    elif statusid:
-        payment.status = "failed"
-        booking = payment.booking
-        result_status = "failed"
-        result_title = "Payment failed"
-        result_message = "Unfortunately, the payment did not go through. You can try again or use a different method."
-    else:
-        # No definitive status — keep it pending
-        payment.status = payment.status or "pending"
-        booking = payment.booking
-        result_status = "pending"
-        result_title = "Payment pending"
-        result_message = "We’re waiting for the final confirmation. If you already approved on your phone, this page will update shortly."
+    if rp:
+        if model.status == "success":
+            messages.success(request, "Payment successful. Your room is booked!")
+        elif model.status == "failed":
+            messages.error(request, f"Payment failed: {status_json.get('statusdesc','')}")
+        return redirect("hotel:roomDetails", hotel_id=rp.booking.room.hotel.id, room_id=rp.booking.room.id)
 
-    payment.save(update_fields=["status", "raw"])
-
-    # 4) Build a clean summary for the confirmation page
-    is_room = isinstance(payment, RoomPayment)
-    is_car = isinstance(payment, CarPayment)
-
-    if is_room:
-        subject_name = f"{booking.room.hotel.name} — {booking.room.name}"
-        date_range = f"{booking.check_in} → {booking.check_out}"
-        manage_url = reverse("hotel:roomDetails", kwargs={"hotel_id": booking.room.hotel.id, "room_id": booking.room.id})
-    else:
-        subject_name = booking.car.name
-        date_range = f"{booking.pickup_date} → {booking.dropoff_date}"
-        manage_url = reverse("car:carDetails", kwargs={"id": booking.car.id})
-
-    context = {
-        "status": result_status,          # success | failed | pending | error
-        "title": result_title,
-        "message": result_message,
-        "statusdesc": statusdesc,         # gateway human message
-        "refid": payment.refid,
-        "tid": payment.provider_tid,
-        "pay_account_masked": _mask_account(getattr(payment, "pay_account", "") or ""),
-        "amount": booking.total_price,
-        "currency": "RWF",
-        "customer_name": getattr(booking.user, "name", "") or booking.user.get_username(),
-        "customer_email": booking.user.email,
-        "subject_name": subject_name,     # Car name or Room + Hotel
-        "date_range": date_range,
-        "manage_url": manage_url,
-        "support_email": settings.EMAIL_HOST_USER,
-    }
-
-    return render(request, "pages/payment/confirmation.html", context, status=200 if result_status != "error" else 400)
+    if cp:
+        if model.status == "success":
+            messages.success(request, "Payment successful. Your car booking is confirmed!")
+        elif model.status == "failed":
+            messages.error(request, f"Payment failed: {status_json.get('statusdesc','')}")
+        return redirect("car:carDetails", id=cp.booking.car.id)
