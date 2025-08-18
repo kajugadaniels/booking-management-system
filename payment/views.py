@@ -176,7 +176,7 @@ def pay_car_booking(request, refid: str):
         amount=amount,
         details=details or "Car booking",
         customer_email=user.email,
-        customer_name=getattr(user, "get_full_name", lambda: user.username)() or user.username,
+        customer_name=getattr(user, "get_full_name", lambda: user.name)() or user.name,
         pmethod=method,
         msisdn=msisdn or getattr(user, "phone_number", ""),
     )
