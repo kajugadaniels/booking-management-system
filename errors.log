@@ -20,3 +20,47 @@ Traceback (most recent call last):
     raise NoReverseMatch(msg)
 django.urls.exceptions.NoReverseMatch: Reverse for ' ' not found. ' ' is not a valid view function or pattern name.
 "POST /payment/car/b9206731a8d14fdcb96061be1805bd21/pay/ HTTP/1.1" 500 145
+Internal Server Error: /payment/car/a3187f7e896c4c169f95d9d98fa328ea/pay/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 170, in payCarBooking
+    return redirect(checkout_url)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\shortcuts.py", line 48, in redirect
+    return redirect_class(resolve_url(to, *args, **kwargs))
+                          ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\shortcuts.py", line 145, in resolve_url
+    return reverse(to, args=args, kwargs=kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\urls\base.py", line 88, in reverse
+    return resolver._reverse_with_prefix(view, prefix, *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\urls\resolvers.py", line 828, in _reverse_with_prefix
+    raise NoReverseMatch(msg)
+django.urls.exceptions.NoReverseMatch: Reverse for ' ' not found. ' ' is not a valid view function or pattern name.
+"POST /payment/car/a3187f7e896c4c169f95d9d98fa328ea/pay/ HTTP/1.1" 500 103677
+Internal Server Error: /payment/car/aff7f143bc9b4a998505c08845825427/pay/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 170, in payCarBooking
+    return redirect(checkout_url)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\shortcuts.py", line 48, in redirect
+    return redirect_class(resolve_url(to, *args, **kwargs))
+                          ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\shortcuts.py", line 145, in resolve_url
+    return reverse(to, args=args, kwargs=kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\urls\base.py", line 88, in reverse
+    return resolver._reverse_with_prefix(view, prefix, *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\urls\resolvers.py", line 828, in _reverse_with_prefix
+    raise NoReverseMatch(msg)
+django.urls.exceptions.NoReverseMatch: Reverse for ' ' not found. ' ' is not a valid view function or pattern name.
+"POST /payment/car/aff7f143bc9b4a998505c08845825427/pay/ HTTP/1.1" 500 103709
