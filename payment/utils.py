@@ -3,7 +3,6 @@ KPay client utilities for Pluto Booking.
 
 - CARD checkout is available; MoMo requires a valid Rwandan MSISDN.
 - Normalize MSISDN (Rwanda): accepts 078/079/072/073 (local) or 25078/25079/25072/25073 (intl).
-- Do NOT auto-switch methods: if MoMo number is invalid, the caller must handle it.
 """
 
 import os
@@ -36,7 +35,6 @@ SESSION.headers.update({"Content-Type": "application/json", "Accept": "applicati
 HTTP_TIMEOUT = 20
 
 
-# ----- URL helpers -----
 def _full_url(path: str = "/") -> str:
     return urljoin(KPAY_BASE_URL, path.lstrip("/"))
 
@@ -50,11 +48,6 @@ def _abs_url(request, url_name: str) -> str:
 
 # ----- Phone helpers -----
 def normalize_msisdn(raw: Optional[str]) -> str:
-    """
-    Return digits only, normalized to Rwandan international mobile form if possible:
-    - '078xxxxxxx' -> '25078xxxxxxx'
-    - '25078xxxxxxx' stays as is.
-    """
     if not raw:
         return ""
     number = "".join(ch for ch in str(raw) if ch.isdigit())
@@ -66,28 +59,15 @@ def normalize_msisdn(raw: Optional[str]) -> str:
 
 
 def looks_like_rw_momo(msisdn: str) -> bool:
-    """
-    Valid Rwanda MoMo international prefixes:
-    MTN:    25078..., 25079...
-    Airtel: 25072..., 25073...
-    """
     if not msisdn or len(msisdn) != 12:
         return False
     return msisdn.startswith(("25072", "25073", "25078", "25079"))
 
 
 def validate_and_normalize_momo(raw: Optional[str]) -> Tuple[bool, str, str]:
-    """
-    Validate a MoMo number and return (ok, normalized, error_message).
-    Accepted inputs:
-      - local: 078/079/072/073 + 7 digits
-      - intl : 25078/25079/25072/25073 + 7 digits
-    Always returns normalized intl format on success (2507XXXXXXXX).
-    """
     norm = normalize_msisdn(raw or "")
     if looks_like_rw_momo(norm):
         return True, norm, ""
-    # Helpful, explicit message that includes the user's sanitized attempt
     hint = f" (you entered {norm})" if norm else ""
     return (
         False,
@@ -97,11 +77,9 @@ def validate_and_normalize_momo(raw: Optional[str]) -> Tuple[bool, str, str]:
     )
 
 
-
 def _pick_bank_id(msisdn: str, pmethod: str) -> str:
     if pmethod == "cc":
         return BANK_CARDS
-    # detect operator by intl prefix
     if msisdn.startswith(("25072", "25073")):
         return BANK_AIRTEL
     if msisdn.startswith(("25078", "25079")):
@@ -119,17 +97,8 @@ def create_kpay_payment(
     customer_email: str,
     customer_name: str,
     customer_phone: Optional[str],
-    pmethod: str = "cc",  # caller chooses: "cc" | "momo"
+    pmethod: str = "cc",
 ) -> Tuple[int, Dict[str, Any]]:
-    """
-    Create a payment on KPay.
-
-    Returns:
-        (status_code, dict) — dict contains retcode==0, tid, url on success.
-
-    NOTE: If pmethod=="momo" the caller must pass a valid Rwandan MoMo MSISDN.
-    We validate here and return 400 + helpful message if invalid.
-    """
     msisdn = normalize_msisdn(customer_phone or "")
 
     if pmethod == "momo":
@@ -141,7 +110,7 @@ def create_kpay_payment(
     bankid = _pick_bank_id(msisdn, pmethod)
 
     returl = _abs_url(request, "payment:kpay_webhook")
-    redirecturl = _abs_url(request, "payment:kpay_return")
+    redirecturl = _abs_url(request, "payment:kpay_redirect")  # <- fixed route name
 
     payload: Dict[str, Any] = {
         "action": "pay",
