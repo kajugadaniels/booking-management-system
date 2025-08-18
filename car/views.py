@@ -181,7 +181,7 @@ def carDetails(request, id):
                 refid = uuid.uuid4().hex  # our unique payment reference
                 CarPayment.objects.create(
                     booking=booking,
-                    invoice_number=refid,    # we store KPay 'refid' in invoice_number field
+                    invoice_number=refid,    # store KPay 'refid' in invoice_number field
                     status='pending'
                 )
 
