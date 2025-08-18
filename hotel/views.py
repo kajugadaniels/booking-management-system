@@ -240,7 +240,7 @@ def roomDetails(request, hotel_id, room_id):
     # ===========================
     if request.user.is_authenticated:
         if request.method == 'POST' and 'book_room' in request.POST:
-            booking_form = HotelRoomForm.BookingForm(request.POST) if hasattr(HotelRoomForm, 'BookingForm') else RoomBookingForm(request.POST)
+            booking_form = RoomBookingForm(request.POST)
             if booking_form.is_valid():
                 booking = booking_form.save(commit=False)
                 booking.user = request.user
