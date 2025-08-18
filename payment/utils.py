@@ -79,15 +79,23 @@ def looks_like_rw_momo(msisdn: str) -> bool:
 def validate_and_normalize_momo(raw: Optional[str]) -> Tuple[bool, str, str]:
     """
     Validate a MoMo number and return (ok, normalized, error_message).
+    Accepted inputs:
+      - local: 078/079/072/073 + 7 digits
+      - intl : 25078/25079/25072/25073 + 7 digits
+    Always returns normalized intl format on success (2507XXXXXXXX).
     """
     norm = normalize_msisdn(raw or "")
     if looks_like_rw_momo(norm):
         return True, norm, ""
+    # Helpful, explicit message that includes the user's sanitized attempt
+    hint = f" (you entered {norm})" if norm else ""
     return (
         False,
         "",
-        "Invalid Mobile Money number. Use 078/079/072/073 (local) or 25078/25079/25072/25073 (international).",
+        "Invalid Mobile Money number. Use 078/079 (MTN) or 072/073 (Airtel) in local format, "
+        f"or 25078/25079/25072/25073 in international format. Example: 0781234567 or 250781234567{hint}."
     )
+
 
 
 def _pick_bank_id(msisdn: str, pmethod: str) -> str:
