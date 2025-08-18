@@ -210,18 +210,11 @@ LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'handlers': {
-        'file': {
-            'level': 'ERROR',
-            'class': 'logging.FileHandler',
-            'filename': BASE_DIR / 'errors.log',
-        },
+        'console': {'class': 'logging.StreamHandler', 'level': 'INFO'},
     },
+    'root': {'handlers': ['console'], 'level': 'INFO'},
     'loggers': {
-        'django': {
-            'handlers': ['file'],
-            'level': 'ERROR',
-            'propagate': True,
-        },
+        'django': {'handlers': ['console'], 'level': 'ERROR', 'propagate': True},
     },
 }
 
