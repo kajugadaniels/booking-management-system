@@ -94,6 +94,9 @@
           <small class="text-muted">We’ll normalize to international format automatically.</small>
         </div>
         {% endwith %}
+
+        <!-- Inline validation error (client-side) -->
+        <div id="momo-inline-error" class="text-danger small mt-2" style="display:none;"></div>
       </div>
 
       <!-- Hidden fields that the view will read -->
@@ -117,7 +120,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
             <g fill="none">
               <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
-              <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
+              <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
             </g>
           </svg>
           Sign In to Book
@@ -139,6 +142,7 @@
       const useProfileRadios = document.querySelectorAll('input[name="use_profile_msisdn"]');
       const momoInputWrapper = document.getElementById("momo-input-wrapper");
       const momoInput = document.getElementById("momo-input");
+      const momoInlineError = document.getElementById("momo-inline-error");
 
       const hiddenMethod = document.getElementById("pmethod_choice");
       const hiddenMsisdn = document.getElementById("momo_msisdn");
@@ -162,6 +166,20 @@
       });
       checkOutInput.addEventListener("change", calculateTotal);
 
+      // ---- Phone helpers (mirror server logic) ----
+      function normalizeMsisdn(raw) {
+        const digits = (raw || '').replace(/\D+/g, '');
+        if (!digits) return '';
+        if (digits.startsWith('250')) return digits;       // already intl
+        if (digits.startsWith('07')) return '250' + digits; // local -> intl
+        return digits; // let server reject odd formats like 7xxxxxxx
+      }
+
+      function looksLikeRwMomo(msisdn) {
+        // Must be 12 digits & start with allowed Rwanda MoMo prefixes
+        return /^2507(2|3|8|9)\d{7}$/.test(msisdn);
+      }
+
       // Show/hide MoMo UI
       function refreshMethodUI() {
         const chosen = document.querySelector('input[name="pay_method_ui"]:checked')?.value || "cc";
@@ -174,6 +192,8 @@
       // If user chooses to enter new number, show input
       function refreshProfileChoice() {
         const useProfile = document.querySelector('input[name="use_profile_msisdn"]:checked')?.value || "no";
+        momoInlineError.style.display = 'none';
+        momoInlineError.textContent = '';
         if (useProfile === "yes") {
           momoInputWrapper.style.display = "none";
         } else {
@@ -183,23 +203,13 @@
       useProfileRadios.forEach(r => r.addEventListener("change", refreshProfileChoice));
       refreshProfileChoice();
 
-      function normalizeMsisdn(raw) {
-        if (!raw) return "";
-        let digits = ("" + raw).replace(/\D+/g, "");
-        if (digits.startsWith("07")) digits = "250" + digits;
-        return digits;
-      }
-      function isValidRwMomo(msisdn) {
-        // Must be 12 digits, start 2507 and be 078/079/072/073
-        if (!/^2507\d{8}$/.test(msisdn)) return false;
-        const p3 = msisdn.substring(3, 6);
-        return ["078","079","072","073"].includes(p3);
-      }
-
       // Final guard before submit
       form.addEventListener("submit", function (e) {
         const method = document.querySelector('input[name="pay_method_ui"]:checked')?.value || "cc";
         hiddenMethod.value = method;
+
+        momoInlineError.style.display = 'none';
+        momoInlineError.textContent = '';
 
         if (method === "momo") {
           const useProfile = document.querySelector('input[name="use_profile_msisdn"]:checked')?.value || "no";
@@ -212,9 +222,11 @@
             msisdn = normalizeMsisdn(momoInput.value);
           }
 
-          if (!isValidRwMomo(msisdn)) {
+          if (!looksLikeRwMomo(msisdn)) {
             e.preventDefault();
-            alert("Please enter a valid Rwanda Mobile Money number (078/079/072/073). Example: 0781234567 or 250781234567.");
+            momoInlineError.textContent = "Enter a valid Rwandan MoMo number (078/079/072/073 or 25078/25079/25072/25073). Example: 0781234567 or 250781234567.";
+            momoInlineError.style.display = 'block';
+            if (momoInput && momoInputWrapper.style.display !== 'none') momoInput.focus();
             return false;
           }
           hiddenMsisdn.value = msisdn;
