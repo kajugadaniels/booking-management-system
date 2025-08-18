@@ -89,27 +89,27 @@ WSGI_APPLICATION = 'pluto.wsgi.application'
 #     }
 # }
 
-# DATABASES =  {
-#     'default': {
-#         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': os.getenv("MYSQL_DB"),
-#         'USER': os.getenv("MYSQL_USER"),
-#         'PASSWORD': os.getenv("MYSQL_PASSWORD"),
-#         'HOST': os.getenv("MYSQL_HOST"),
-#         'PORT': os.getenv("MYSQL_PORT"),
-#     }
-# }
-
-DATABASES = {
+DATABASES =  {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv("POSTGRES_DB", ""),
-        'USER': os.getenv("POSTGRES_USER", ""),
-        'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
-        'HOST': os.getenv("POSTGRES_HOST", ""),
-        'PORT': os.getenv("POSTGRES_PORT", ""),
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': os.getenv("MYSQL_DB"),
+        'USER': os.getenv("MYSQL_USER"),
+        'PASSWORD': os.getenv("MYSQL_PASSWORD"),
+        'HOST': os.getenv("MYSQL_HOST"),
+        'PORT': os.getenv("MYSQL_PORT"),
     }
 }
+
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': os.getenv("POSTGRES_DB", ""),
+#         'USER': os.getenv("POSTGRES_USER", ""),
+#         'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
+#         'HOST': os.getenv("POSTGRES_HOST", ""),
+#         'PORT': os.getenv("POSTGRES_PORT", ""),
+#     }
+# }
 
 
 # Password validation
@@ -210,14 +210,20 @@ LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'handlers': {
-        'console': {'class': 'logging.StreamHandler', 'level': 'INFO'},
+        'file': {
+            'level': 'ERROR',
+            'class': 'logging.FileHandler',
+            'filename': BASE_DIR / 'errors.log',
+        },
     },
-    'root': {'handlers': ['console'], 'level': 'INFO'},
     'loggers': {
-        'django': {'handlers': ['console'], 'level': 'ERROR', 'propagate': True},
+        'django': {
+            'handlers': ['file'],
+            'level': 'ERROR',
+            'propagate': True,
+        },
     },
 }
-
 
 # Caching
 # CACHES = {
