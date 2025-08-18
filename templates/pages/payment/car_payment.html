@@ -1,182 +1,66 @@
-{% load static %}
+{% extends "layouts/base.html" %}
 {% load humanize %}
+{% block content %}
+<div class="container py-6">
+  <h2 class="mb-3">Pay for your car booking</h2>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Pluto Booking</title>
-    <link rel="stylesheet" type="text/css" href="{% static 'css/bootstrap.min.css' %}">
-    <link rel="stylesheet" type="text/css" href="{% static 'css/slick-theme.css' %}">
-    <link rel="stylesheet" type="text/css" href="{% static 'css/slick.css' %}">
-    <link rel="stylesheet" type="text/css" href="{% static 'css/mmenu.css' %}">
-    <link rel="stylesheet" type="text/css" href="{% static 'css/style.css' %}">
-    <link rel="stylesheet" rel="shortcut icon" href="{% static 'images/favicon.png' %}" type="image/x-icon">
-    <link rel="stylesheet" rel="icon" href="{% static 'images/favicon.png' %}" type="image/x-icon">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-    <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=ioNHsVJY3Y8PLefA6HbmnkKrOKBYxSfr69SxEgENSjJKwy41-Gpk7nWKvqsW1dD8ju8bbeponoknF6BVXZfdrzFXH7nF8TrWR5BKtv1YsyY" charset="UTF-8"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
-</head>
-<body class="wrapper-invoice">
-    <section class="invoice-section">
-        <div class="cus-container2">
+  <!-- Booking summary -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <p><strong>Car:</strong> {{ booking.car.name }}</p>
+      <p><strong>Total:</strong> {{ booking.total_price|floatformat:2 }} RWF</p>
+      <p><strong>Reference (refid):</strong> {{ payment.invoice_number }}</p>
+      {% if payment.status != 'pending' %}
+        <p><strong>Status:</strong> {{ payment.status|title }} ({{ payment.status_message }})</p>
+      {% endif %}
+    </div>
+  </div>
 
-            <!-- PAY BUTTON -->
-            <div class="top">
-                <a href="{% url 'car:carDetails' payment.booking.car.id %}" class="btn-default">
-                    Go Back
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M13.6111 0H5.05558C4.84062 0 4.66668 0.173943 4.66668 0.388901C4.66668 0.603859 4.84062 0.777802 5.05558 0.777802H12.6723L0.113941 13.3362C-0.0379805 13.4881 -0.0379805 13.7342 0.113941 13.8861C0.189884 13.962 0.289415 14 0.38891 14C0.488405 14 0.5879 13.962 0.663879 13.8861L13.2222 1.3277V8.94447C13.2222 9.15943 13.3962 9.33337 13.6111 9.33337C13.8261 9.33337 14 9.15943 14 8.94447V0.388901C14 0.173943 13.8261 0 13.6111 0Z" fill="white"/>
-                    </svg>
-                </a>
-                <button onclick="startPayment()" class="btn-default">
-                    Proceed to Payment
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M13.6111 0H5.05558C4.84062 0 4.66668 0.173943 4.66668 0.388901C4.66668 0.603859 4.84062 0.777802 5.05558 0.777802H12.6723L0.113941 13.3362C-0.0379805 13.4881 -0.0379805 13.7342 0.113941 13.8861C0.189884 13.962 0.289415 14 0.38891 14C0.488405 14 0.5879 13.962 0.663879 13.8861L13.2222 1.3277V8.94447C13.2222 9.15943 13.3962 9.33337 13.6111 9.33337C13.8261 9.33337 14 9.15943 14 8.94447V0.388901C14 0.173943 13.8261 0 13.6111 0Z" fill="white"/>
-                    </svg>
-                </button>
-            </div>
+  <!-- Simple, user-friendly payment method form -->
+  <form method="post" class="card">
+    {% csrf_token %}
+    <div class="card-body">
+      <h5 class="mb-3">Choose a payment method</h5>
 
-            <!-- INVOICE BOX -->
-            <div class="box-invoice">
-                <div class="header">
-                    <div class="wrap-top">
-                        <div class="box-left">
-                            <div class="logo">
-                                <img src="{% static 'images/logo-w.png' %}" alt="Pluto Booking" width="130">
-                            </div>
-                        </div>
-                        <div class="box-right">
-                            <div class="d-flex justify-content-between align-items-center flex-wrap">
-                                <div class="title">Invoice #</div>
-                                <span class="code-num">{{ payment.invoice_number }}</span>
-                            </div>
-                        </div>
-                    </div>
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="method" id="mtn" value="mtn" checked>
+        <label class="form-check-label" for="mtn">MTN Mobile Money</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="method" id="airtel" value="airtel">
+        <label class="form-check-label" for="airtel">Airtel Money</label>
+      </div>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="radio" name="method" id="card" value="card">
+        <label class="form-check-label" for="card">Card (Visa/Mastercard)</label>
+      </div>
 
-                    <div class="wrap-date">
-                        <div class="box-left">
-                            <label>Invoice date:</label>
-                            <span class="date">{{ payment.created_at|date:"M d, Y" }}</span>
-                        </div>
-                        <div class="box-right">
-                            <label>Due date:</label>
-                            <span class="date">{{ payment.created_at|date:"M d, Y" }}</span>
-                        </div>
-                    </div>
+      <div id="phone-row" class="mb-3">
+        <label class="form-label">Mobile number (2507XXXXXXXX)</label>
+        <input class="form-control" type="text" name="phone" placeholder="2507xxxxxxx">
+        <div class="form-text">Required for Mobile Money, not needed for Card.</div>
+      </div>
 
-                    <div class="wrap-info">
-                        <div class="box-left">
-                            <div class="title">Supplier</div>
-                            <div class="sub">Pluto Booking</div>
-                            <p class="desc">
-                                {{ settings.address|default:'Norrsken House Kigali 1 KN 78 St, Kigali' }}
-                                <br> 
-                                {{ settings.email|default:'plutobooking@gmail.com' }}
-                            </p>
-                        </div>
-                        <div class="box-right">
-                            <div class="title">Customer</div>
-                            <div class="sub">{{ payment.booking.user.name }}</div>
-                            <p class="desc">{{ payment.booking.user.email }}<br>{{ payment.booking.user.phone_number|default:"N/A" }}</p>
-                        </div>
-                    </div>
-
-                    <div class="wrap-table">
-                        <table class="invoice-table">
-                            <thead>
-                                <tr class="title">
-                                    <th>Description</th>
-                                    <th>Price/Day</th>
-                                    <th>Duration</th>
-                                    <th>Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr class="content">
-                                    <td>Car Rental: {{ payment.booking.car.name }}</td>
-                                    <td>${{ payment.booking.car.price_per_day|intcomma }}</td>
-                                    <td>
-                                        {{ payment.booking.pickup_date|date:"M d" }}
-                                        –
-                                        {{ payment.booking.dropoff_date|date:"M d" }}
-                                    </td>
-                                    <td>${{ payment.booking.total_price|intcomma }}</td>
-                                </tr>
-                                <tr class="content">
-                                    <td class="total">Total Due</td>
-                                    <td></td>
-                                    <td></td>
-                                    <td class="total">${{ payment.booking.total_price|intcomma }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="footer">
-                    <ul class="box-contact">
-                        <li>
-                            www.plutobooking.com
-                        </li>
-                        <li>
-                            {{ settings.email|default:'plutobooking@gmail.com' }}
-                        </li>
-                        <li>
-                            {{ settings.phone_number|default:'250 780 084 902' }}
-                        </li>
-                    </ul>
-                </div>
-            </div>
+      {% if payment.status == 'pending' and payment.kpay_tid %}
+        <div class="alert alert-info">
+          Payment requested. If you've approved on your phone, <a href="{% url 'payment:kpay_result' %}?refid={{ payment.invoice_number }}">refresh status</a>.
         </div>
-    </section>
+      {% endif %}
 
-    <!-- IremboPay JS -->
-    <script src="https://dashboard.sandbox.irembopay.com/assets/payment/inline.js"></script>
-    <script>
-        function startPayment() {
-            IremboPay.initiate({
-                publicKey: "{{ public_key }}",
-                invoiceNumber: "{{ payment.invoice_number }}",
-                locale: IremboPay.locale.EN,
-                callback: function (err, resp) {
-                    if (!err && resp?.payment_status === 'success') {
-                        alert("✅ Payment successful!");
-                        window.location.href = "{% url 'car:carDetails' payment.booking.car.id %}";
-                    } else {
-                        alert("❌ Payment failed or cancelled.");
-                        console.error(err, resp);
-                    }
-                }
-            });
-        }
-    </script>
+      <button type="submit" class="btn btn-primary">Continue</button>
+      <a class="btn btn-outline-secondary" href="{% url 'car:carDetails' id=booking.car.id %}">Back to car</a>
+    </div>
+  </form>
+</div>
 
-    <script src="{% static 'js/jquery.js' %}"></script>
-    <script src="{% static 'js/popper.min.js' %}"></script>
-    <script src="{% static 'js/bootstrap.min.js' %}"></script>
-    <script src="{% static 'js/slick.min.js' %}"></script>
-    <script src="{% static 'js/slick-animation.min.js' %}"></script>
-    <script src="{% static 'js/jquery.fancybox.js' %}"></script>
-    <script src="{% static 'js/wow.js' %}"></script>
-    <script src="{% static 'js/appear.js' %}"></script>
-    <script src="{% static 'js/knob.js' %}"></script>
-    <script src="{% static 'js/mmenu.js' %}"></script>
-    <script src="{% static 'js/main.js' %}"></script>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-    <script>
-        {% if messages %}
-            {% for message in messages %}
-                toastr.options = {
-                    "positionClass": "toast-top-right",
-                    "timeOut": "5000",
-                };
-                toastr["{{ message.tags }}"]("{{ message }}");
-            {% endfor %}
-        {% endif %}
-    </script>
-
-</body>
-</html>
+<script>
+  const phoneRow = document.getElementById('phone-row');
+  const methodRadios = document.querySelectorAll('input[name="method"]');
+  const toggle = () => {
+    const val = document.querySelector('input[name="method"]:checked').value;
+    phoneRow.style.display = (val === 'card') ? 'none' : 'block';
+  };
+  methodRadios.forEach(r => r.addEventListener('change', toggle));
+  toggle();
+</script>
+{% endblock %}
