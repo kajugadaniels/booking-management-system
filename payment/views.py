@@ -1,128 +1,225 @@
 import json
-import uuid
 import logging
-from payment.models import *
-from payment.kpay_client import *
+from typing import Optional
+
 from django.conf import settings
-from django.http import JsonResponse, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
+from django.http import (
+    JsonResponse,
+    HttpResponse,
+    HttpResponseBadRequest,
+    HttpResponseRedirect,
+)
+from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST, require_GET
+from django.views.decorators.http import require_GET, require_POST
+
+from payment.models import *  # CarPayment, RoomPayment, (optionally) KPayPayment
+from payment.utils import (
+    create_kpay_payment,
+    check_kpay_status,
+    validate_and_normalize_momo,
+    normalize_msisdn,
+    looks_like_rw_momo,
+)
 
 logger = logging.getLogger(__name__)
 
-def _make_refid() -> str:
-    # Must be unique per KPay; a short uuid works well. :contentReference[oaicite:14]{index=14}
-    return uuid.uuid4().hex[:16]
 
-@require_POST
-def start_payment(request, booking_uid=None):
+def _update_local_payment(refid: str, *, statusid: str, statusdesc: str = "", tid: Optional[str] = None):
     """
-    Starts a payment for a booking. Expects JSON:
-    {
-      "method": "momo" | "cc",
-      "msisdn": "078xxxxxxx" (required for momo; pass user's number for cc too),
-      "email": "user@email.com",
-      "cname": "Customer Name",
-      "cnumber": "123456",
-      "amount": 380100,               # in RWF (int) :contentReference[oaicite:15]{index=15}
-      "details": "Car booking - ABC"
-    }
+    Best-effort: update any local payment records that use this refid.
+    Works with CarPayment and RoomPayment if present.
     """
-    try:
-        body = json.loads(request.body.decode("utf-8"))
-    except Exception:
-        return HttpResponseBadRequest("Invalid JSON")
-
-    method = body.get("method")
-    msisdn = (body.get("msisdn") or "").strip()
-    email = (body.get("email") or "").strip()
-    cname = (body.get("cname") or "").strip()
-    cnumber = (body.get("cnumber") or "").strip()
-    amount = int(body.get("amount") or 0)
-    details = (body.get("details") or "").strip()
-
-    if method not in ("momo", "cc"):
-        return HttpResponseBadRequest("Unknown method")
-
-    if amount <= 0 or not email or not cname or not cnumber:
-        return HttpResponseBadRequest("Missing fields")
-
-    if not msisdn:
-        return HttpResponseBadRequest("msisdn is required")
-
-    # Select bank id per method
-    if method == "momo":
-        bankid = guess_bankid_for_msisdn(msisdn)  # 63510 MTN, 63514 Airtel
+    # KPay's "01" == success; "03"/"0" are pending; others are failure
+    mapped = "pending"
+    if statusid == "01":
+        mapped = "paid"
+    elif statusid in ("0", "03", "0.0"):
+        mapped = "pending"
     else:
-        bankid = "000"  # Visa/MasterCard :contentReference[oaicite:16]{index=16}
+        mapped = "failed"
 
-    refid = _make_refid()
-    payment = KPayPayment.objects.create(
+    # Car payment
+    try:
+        cp = CarPayment.objects.get(refid=refid)
+        if hasattr(cp, "tid") and tid:
+            cp.tid = tid
+        if hasattr(cp, "status"):
+            cp.status = mapped
+        if hasattr(cp, "statusid"):
+            cp.statusid = statusid
+        if hasattr(cp, "statusdesc"):
+            cp.statusdesc = statusdesc
+        cp.save()
+    except Exception:
+        pass
+
+    # Room payment
+    try:
+        rp = RoomPayment.objects.get(refid=refid)
+        if hasattr(rp, "tid") and tid:
+            rp.tid = tid
+        if hasattr(rp, "status"):
+            rp.status = mapped
+        if hasattr(rp, "statusid"):
+            rp.statusid = statusid
+        if hasattr(rp, "statusdesc"):
+            rp.statusdesc = statusdesc
+        rp.save()
+    except Exception:
+        pass
+
+
+def _start_and_route(
+    request,
+    *,
+    refid: str,
+    amount: int,
+    details: str,
+    customer_email: str,
+    customer_name: str,
+    pmethod: str,
+    msisdn: Optional[str],
+):
+    """
+    Create payment on KPay and route accordingly.
+    - For CARD: redirect to checkout URL if KPay returns one.
+    - For MoMo : show processing page that polls status.
+    """
+    if pmethod not in ("cc", "momo"):
+        return HttpResponseBadRequest("Unknown payment method")
+
+    if pmethod == "momo":
+        ok, normalized, err = validate_and_normalize_momo(msisdn or "")
+        if not ok:
+            return render(
+                request,
+                "payment/processing.html",
+                {
+                    "refid": refid,
+                    "mode": "momo",
+                    "error": err,
+                    "can_retry": True,
+                },
+                status=400,
+            )
+        msisdn = normalized
+    else:
+        # give KPay *some* phone; not used for card
+        msisdn = normalize_msisdn(msisdn or "250780000000")
+
+    status_code, data = create_kpay_payment(
+        request=request,
         refid=refid,
-        method=method,
-        amount=amount,
-        msisdn=msisdn,
-        email=email,
-        cname=cname,
-        cnumber=cnumber,
-        bankid=bankid,
-        status="PENDING",
+        amount=int(amount),
+        details=details,
+        customer_email=customer_email,
+        customer_name=customer_name,
+        customer_phone=msisdn,
+        pmethod=pmethod,
     )
 
-    client = KPayClient()
-
+    # Save TID into local records if present
+    tid = str(data.get("tid") or "")
+    statusid = str(data.get("statusid") or "")
+    statusdesc = str(data.get("statusdesc") or "")
     try:
-        resp = client.pay(
-            msisdn=msisdn,
-            email=email,
-            details=details or f"Car booking {booking_uid or ''}".strip(),
-            refid=refid,
-            amount=amount,
-            cname=cname,
-            cnumber=cnumber,
-            pmethod=method,
-            bankid=bankid,
-        )
-    except KPayError as e:
-        logger.exception("KPay pay error")
-        payment.status = "FAILED"
-        payment.statusdesc = str(e)
-        payment.save(update_fields=["status", "statusdesc", "updated_at"])
-        return JsonResponse({"ok": False, "error": str(e)}, status=502)
+        _update_local_payment(refid, statusid=statusid or "03", statusdesc=statusdesc, tid=tid or None)
+    except Exception:
+        pass
 
-    payment.raw_response = resp
-    payment.tid = resp.get("tid") or payment.tid
-    payment.save(update_fields=["tid", "raw_response", "updated_at"])
+    # Network / API error
+    if status_code >= 400:
+        ctx = {"refid": refid, "mode": pmethod, "error": data.get("message") or "Payment could not be created."}
+        return render(request, "payment/processing.html", ctx, status=502)
 
-    # KPay returns:
-    # - for queued transactions retcode=0 and often a checkout "url" (for card), or
-    # - sometimes immediate success with statusid "01". :contentReference[oaicite:17]{index=17}
-    statusid = resp.get("statusid")
+    # KPay immediate success (rare)
     if statusid == "01":
-        payment.status = "SUCCESS"
-        payment.statusid = "01"
-        payment.statusdesc = "SUCCESSFUL"
-        payment.save(update_fields=["status", "statusid", "statusdesc", "updated_at"])
-        return JsonResponse({"ok": True, "completed": True, "refid": refid, "tid": payment.tid})
+        return redirect(f"{reverse('payment:payment_success')}?refid={refid}")
 
-    # Important: **Only redirect for card**. For MoMo we **do not** redirect;
-    # we show "Approve on phone" and poll checkstatus or wait for webhook. :contentReference[oaicite:18]{index=18}
-    if method == "cc":
-        checkout = resp.get("url")  # KPay checkout page for card :contentReference[oaicite:19]{index=19}
+    # Route by method
+    if pmethod == "cc":
+        checkout = data.get("url")
         if checkout:
-            return JsonResponse({"ok": True, "mode": "card", "redirect_url": checkout, "refid": refid, "tid": payment.tid})
-        # Fallback: if no url, ask front-end to poll
-        return JsonResponse({"ok": True, "mode": "card", "refid": refid, "tid": payment.tid})
+            return HttpResponseRedirect(checkout)
+        # Fallback: no URL; show processing & poll
+        return render(request, "payment/processing.html", {"refid": refid, "mode": "cc"})
 
-    # MoMo
-    return JsonResponse({"ok": True, "mode": "momo", "refid": refid, "tid": payment.tid})
-    
+    # MoMo -> show processing page, polling will complete
+    return render(request, "payment/processing.html", {"refid": refid, "mode": "momo"})
+
+
+# ===== Entry points used by car.views / hotel.views =====
+
+@require_GET
+def pay_car_booking(request, refid: str):
+    """
+    Called after creating CarPayment in car.views.
+    Query params:
+      - method = 'momo' | 'cc'  (default 'cc')
+      - msisdn = optional (normalized or local)
+    """
+    method = (request.GET.get("method") or "cc").lower()
+    msisdn = (request.GET.get("msisdn") or "").strip()
+
+    carpay = get_object_or_404(CarPayment, refid=refid)
+    booking = carpay.booking
+    user = booking.user
+    amount = int(getattr(booking, "total_price", 0) or 0)
+
+    details = f"Car booking – {getattr(booking, 'pickup_location', '')} → {getattr(booking, 'dropoff_location', '')}".strip(" –")
+
+    return _start_and_route(
+        request,
+        refid=refid,
+        amount=amount,
+        details=details or "Car booking",
+        customer_email=user.email,
+        customer_name=getattr(user, "get_full_name", lambda: user.username)() or user.username,
+        pmethod=method,
+        msisdn=msisdn or getattr(user, "phone_number", ""),
+    )
+
+
+@require_GET
+def pay_room_booking(request, refid: str):
+    """
+    Called after creating RoomPayment in hotel.views.
+    Query params:
+      - method = 'momo' | 'cc'  (default 'cc')
+      - msisdn = optional (normalized or local)
+    """
+    method = (request.GET.get("method") or "cc").lower()
+    msisdn = (request.GET.get("msisdn") or "").strip()
+
+    rpay = get_object_or_404(RoomPayment, refid=refid)
+    booking = rpay.booking
+    user = booking.user
+    amount = int(getattr(booking, "total_price", 0) or 0)
+
+    details = f"Hotel booking – {getattr(booking, 'check_in', '')} → {getattr(booking, 'check_out', '')}".strip(" –")
+
+    return _start_and_route(
+        request,
+        refid=refid,
+        amount=amount,
+        details=details or "Room booking",
+        customer_email=user.email,
+        customer_name=getattr(user, "get_full_name", lambda: user.username)() or user.username,
+        pmethod=method,
+        msisdn=msisdn or getattr(user, "phone_number", ""),
+    )
+
+
+# ===== KPay callbacks & helpers =====
+
 @csrf_exempt
 @require_POST
 def kpay_webhook(request):
     """
     Postback handler (returl). KPay pushes async status here for all methods.
-    We must return {"reply":"OK"} on success. :contentReference[oaicite:20]{index=20}
+    Must answer {"reply":"OK"}.
     """
     try:
         payload = json.loads(request.body.decode("utf-8"))
@@ -137,93 +234,63 @@ def kpay_webhook(request):
     if not refid and not tid:
         return HttpResponseBadRequest("Missing ref")
 
+    # Best-effort local update
     try:
-        payment = KPayPayment.objects.get(refid=refid) if refid else KPayPayment.objects.get(tid=tid)
-    except KPayPayment.DoesNotExist:
-        # Create a record if not found (rare)
-        payment = KPayPayment.objects.create(refid=refid or uuid.uuid4().hex[:16], tid=tid, method="momo", amount=0)
+        _update_local_payment(refid, statusid=statusid or "03", statusdesc=statusdesc, tid=tid or None)
+    except Exception:
+        pass
 
-    payment.raw_postback = payload
-    payment.tid = tid or payment.tid
-    payment.statusid = statusid
-    payment.statusdesc = statusdesc
+    return JsonResponse({"refid": refid, "tid": tid, "reply": "OK"})
 
-    # Map KPay status to local status. 01=success; others=error. :contentReference[oaicite:21]{index=21}
-    if statusid == "01":
-        payment.status = "SUCCESS"
-    elif statusid in ("03", "0", "0.0"):  # treat "pending" variants as pending
-        payment.status = "PENDING"
-    else:
-        payment.status = "FAILED"
-
-    payment.save()
-    return JsonResponse({"tid": payment.tid, "refid": payment.refid, "reply": "OK"})
 
 @require_GET
 def kpay_status(request, refid: str):
     """
-    Poll status on demand. Response mirrors KPay 'checkstatus' with a simplified 'state'.
+    Poll status on demand. Response mirrors a simplified state.
+    Also syncs local payments so UI can reflect reality.
     """
-    try:
-        payment = KPayPayment.objects.get(refid=refid)
-    except KPayPayment.DoesNotExist:
-        return JsonResponse({"ok": False, "error": "Unknown payment"}, status=404)
+    code, data = check_kpay_status(refid=refid)
+    statusid = str(data.get("statusid") or "")
+    statusdesc = str(data.get("statusdesc") or "")
+    tid = str(data.get("tid") or "")
 
-    client = KPayClient()
-    try:
-        data = client.check_status(refid=refid, tid=payment.tid)
-    except KPayError as e:
-        return JsonResponse({"ok": False, "error": str(e)}, status=502)
-
-    # Update local
-    payment.statusid = str(data.get("statusid") or "")
-    payment.statusdesc = str(data.get("statusdesc") or "")
-    payment.tid = data.get("tid") or payment.tid
+    _update_local_payment(refid, statusid=statusid or "03", statusdesc=statusdesc, tid=tid or None)
 
     state = "PENDING"
-    if payment.statusid == "01":
+    if statusid == "01":
         state = "SUCCESS"
-    elif payment.statusid and payment.statusid not in ("0", "03"):
+    elif statusid and statusid not in ("0", "03"):
         state = "FAILED"
-    payment.status = state
-    payment.save(update_fields=["status", "statusid", "statusdesc", "tid", "updated_at"])
 
-    return JsonResponse({
-        "ok": True,
-        "state": state,
-        "kpay": data,
-    })
+    return JsonResponse({"ok": code < 400, "state": state, "kpay": data})
+
 
 @require_GET
 def kpay_redirect(request):
     """
     Browser redirect landing page for card payments.
-    KPay sends data to 'redirecturl' (parse GET) and ALSO posts to webhook.
-    We still verify via checkstatus for safety. :contentReference[oaicite:22]{index=22}
+    We still verify via checkstatus for safety and then go to our success/failure pages.
     """
     refid = request.GET.get("refid") or ""
     tid = request.GET.get("tid") or ""
-    statusid = request.GET.get("statusid") or ""  # sometimes included
+    statusid_hint = request.GET.get("statusid") or ""
 
     if not refid and not tid:
         return HttpResponseBadRequest("Missing ref")
 
-    # Prefer refid
-    if not refid:
-        try:
-            payment = KPayPayment.objects.get(tid=tid)
-            refid = payment.refid
-        except KPayPayment.DoesNotExist:
-            return HttpResponseBadRequest("Unknown payment")
+    code, data = check_kpay_status(refid=refid or None, tid=tid or None)
+    statusid = str(data.get("statusid") or statusid_hint)
 
-    # Force a status check before finalizing UX
-    client = KPayClient()
-    try:
-        data = client.check_status(refid=refid, tid=tid or None)
-    except KPayError:
-        data = {"statusid": statusid or "", "statusdesc": "redirect-only data"}
+    if statusid == "01":
+        return redirect(f"{reverse('payment:payment_success')}?refid={refid}")
+    return redirect(f"{reverse('payment:payment_failed')}?refid={refid}")
 
-    # In your app you might redirect to your own Success/Failure page here:
-    if str(data.get("statusid")) == "01":
-        return HttpResponseRedirect(f"/payment/success/?refid={refid}")
-    return HttpResponseRedirect(f"/payment/failed/?refid={refid}")
+
+# ===== Final simple pages =====
+
+def payment_success(request):
+    return render(request, "payment/success.html", {"refid": request.GET.get("refid", "")})
+
+
+def payment_failed(request):
+    return render(request, "payment/failed.html", {"refid": request.GET.get("refid", "")})
