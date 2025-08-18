@@ -1,68 +1,150 @@
-{% extends 'layouts/app.html' %}
-{% load humanize %}
-{% block content %}
-<div class="container py-6">
-  <h2 class="mb-3">Pay for your room booking</h2>
-
-  <!-- Booking summary -->
-  <div class="card mb-4">
-    <div class="card-body">
-      <p><strong>Hotel:</strong> {{ booking.room.hotel.name }}</p>
-      <p><strong>Room:</strong> {{ booking.room.name }}</p>
-      <p><strong>Total:</strong> {{ booking.total_price|floatformat:2 }} RWF</p>
-      <p><strong>Reference (refid):</strong> {{ payment.invoice_number }}</p>
-      {% if payment.status != 'pending' %}
-        <p><strong>Status:</strong> {{ payment.status|title }} ({{ payment.status_message }})</p>
-      {% endif %}
-    </div>
-  </div>
-
-  <!-- Simple, user-friendly payment method form -->
-  <form method="post" class="card">
-    {% csrf_token %}
-    <div class="card-body">
-      <h5 class="mb-3">Choose a payment method</h5>
-
-      <div class="form-check">
-        <input class="form-check-input" type="radio" name="method" id="mtn" value="mtn" checked>
-        <label class="form-check-label" for="mtn">MTN Mobile Money</label>
-      </div>
-      <div class="form-check">
-        <input class="form-check-input" type="radio" name="method" id="airtel" value="airtel">
-        <label class="form-check-label" for="airtel">Airtel Money</label>
-      </div>
-      <div class="form-check mb-3">
-        <input class="form-check-input" type="radio" name="method" id="card" value="card">
-        <label class="form-check-label" for="card">Card (Visa/Mastercard)</label>
-      </div>
-
-      <div id="phone-row" class="mb-3">
-        <label class="form-label">Mobile number (2507XXXXXXXX)</label>
-        <input class="form-control" type="text" name="phone" placeholder="2507xxxxxxx">
-        <div class="form-text">Required for Mobile Money, not needed for Card.</div>
-      </div>
-
-      {% if payment.status == 'pending' and payment.kpay_tid %}
-        <div class="alert alert-info">
-          Payment requested. If you've approved on your phone, <a href="{% url 'payment:kpay_result' %}?refid={{ payment.invoice_number }}">refresh status</a>.
+{% load static %}
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Pay your room booking</title>
+    <link rel="stylesheet" href="{% static 'css/site.css' %}" />
+    <style>
+      .card {
+        background: #fff;
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      .muted {
+        color: #666;
+      }
+      .badge {
+        padding: 3px 8px;
+        border-radius: 8px;
+        background: #eef;
+      }
+      .btn {
+        padding: 10px 16px;
+        border-radius: 8px;
+        background: #1a73e8;
+        color: #fff;
+        border: 0;
+        cursor: pointer;
+      }
+      .btn-secondary {
+        background: #888;
+      }
+      .row {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .col {
+        flex: 1 1 320px;
+      }
+      .help {
+        background: #e7f6fb;
+        border: 1px solid #c1ecf9;
+        padding: 10px;
+        border-radius: 8px;
+        color: #055160;
+      }
+      .field {
+        margin: 8px 0;
+      }
+      .field label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      .field input[type='text'] {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <div class="col">
+        <div class="card">
+          <h2>Pay for your room booking</h2>
+          <p>
+            Hotel: <strong>{{ booking.room.hotel.name }}</strong>
+          </p>
+          <p>
+            Room: <strong>{{ booking.room.name }}</strong>
+          </p>
+          <p>
+            Total: <strong>{{ booking.total_price }} RWF</strong>
+          </p>
+          <p class="muted">
+            Reference (refid): <span class="badge">{{ payment.invoice_number }}</span>
+          </p>
         </div>
-      {% endif %}
 
-      <button type="submit" class="btn btn-primary">Continue</button>
-      <a class="btn btn-outline-secondary" href="{% url 'hotel:roomDetails' hotel_id=booking.room.hotel.id room_id=booking.room.id %}">Back to room</a>
+        {% for message in messages %}
+          <div class="card help">{{ message }}</div>
+        {% endfor %}
+
+        <div class="card">
+          <form method="post">
+            {% csrf_token %}
+
+            <div class="field">
+              <label>Choose a payment method</label>
+              <div>
+                <label><input type="radio" name="method" value="mtn" checked />MTN Mobile Money</label><br />
+                <label><input type="radio" name="method" value="airtel" />Airtel Money</label><br />
+                <label><input type="radio" name="method" value="card" />Card (Visa/Mastercard)</label>
+              </div>
+            </div>
+
+            <div class="field" id="phone-field">
+              <label>Mobile number (2507XXXXXXXX)</label>
+              <input type="text" name="phone" placeholder="2507XXXXXXXX" />
+              <small class="muted">Required for Mobile Money, not needed for Card.</small>
+            </div>
+
+            <div class="row">
+              <button class="btn" type="submit">Continue</button>
+              <a class="btn btn-secondary" href="{% url 'hotel:roomDetails' booking.room.hotel.id booking.room.id %}">Back to room</a>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Status</h3>
+          <div id="status-box" class="muted">Waiting for payment...</div>
+        </div>
+      </div>
     </div>
-  </form>
-</div>
 
-<script>
-  // show/hide mobile phone field
-  const phoneRow = document.getElementById('phone-row');
-  const methodRadios = document.querySelectorAll('input[name="method"]');
-  const toggle = () => {
-    const val = document.querySelector('input[name="method"]:checked').value;
-    phoneRow.style.display = (val === 'card') ? 'none' : 'block';
-  };
-  methodRadios.forEach(r => r.addEventListener('change', toggle));
-  toggle();
-</script>
-{% endblock %}
+    <script>
+      const radios = document.querySelectorAll('input[name="method"]')
+      const phoneField = document.getElementById('phone-field')
+      function syncPhoneField() {
+        const method = document.querySelector('input[name="method"]:checked').value
+        phoneField.style.display = method === 'card' ? 'none' : 'block'
+      }
+      radios.forEach((r) => r.addEventListener('change', syncPhoneField))
+      syncPhoneField()
+      
+      const refid = '{{ payment.invoice_number }}'
+      const statusBox = document.getElementById('status-box')
+      
+      async function poll() {
+        try {
+          const res = await fetch("{% url 'payment:kpay_status_api' 'REF' %}".replace('REF', refid), { headers: { 'X-Requested-With': 'fetch' } })
+          if (!res.ok) return
+          const data = await res.json()
+          statusBox.textContent = `${data.status} (${data.status_message || data.status_code || ''})`
+          if (data.status === 'success' || data.status === 'failed') return
+        } catch (e) {
+          /* ignore */
+        }
+        setTimeout(poll, 5000)
+      }
+      poll()
+    </script>
+  </body>
+</html>
