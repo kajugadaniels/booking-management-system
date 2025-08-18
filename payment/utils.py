@@ -1,170 +1,153 @@
-"""
-KPay client utilities for Pluto Booking.
-
-- Uses CARD checkout as the default (first option).
-- Normalizes MSISDN (Rwanda): accepts 07... or 2507..., strips non-digits.
-- Uses MoMo only when the number is a valid Rwandan mobile (078/072/073).
-- Provides create_kpay_payment(...) and check_kpay_status(...).
-"""
-
 import os
 import json
 import logging
-from typing import Optional, Tuple, Dict, Any
-from urllib.parse import urljoin
-
+from urllib.parse import urljoin, urlencode
+from dataclasses import dataclass
 import requests
+from requests.auth import HTTPBasicAuth
 from django.urls import reverse
 
-# ----- Environment / Config -----
-KPAY_BASE_URL = os.getenv("KPAY_BASE_URL", "https://pay.esicia.com").rstrip("/") + "/"
+logger = logging.getLogger(__name__)
+
+# ---- Env & Defaults ---------------------------------------------------------
+KPAY_BASE_URL = os.getenv("KPAY_BASE_URL", "https://pay.esicia.com")  # sandbox in docs
 KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
 KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
-KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")  # e.g. "01", "02"
-KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")          # Provided by KPay
-KPAY_LOGO_URL = os.getenv("KPAY_LOGO_URL", "")
+KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")
+KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")  # “Customer number at the processor level”
+KPAY_LOGO_URL = os.getenv("KPAY_LOGO_URL", "")  # Optional logo on card checkout
+KPAY_WEBHOOK_TOKEN = os.getenv("KPAY_WEBHOOK_TOKEN", "")  # we’ll append to returl as ?token=...
+KPAY_API_PATH = os.getenv("KPAY_API_PATH", "/")  # provider may give a specific path; docs show host root.
 
-# Bank/operator codes
-BANK_MTN = os.getenv("KPAY_BANK_ID_MTN", "63510")
-BANK_AIRTEL = os.getenv("KPAY_BANK_ID_AIRTEL", "63514")
-BANK_CARDS = os.getenv("KPAY_BANK_ID_CARDS", "000")
+# ---- Bank mapping helpers ---------------------------------------------------
+# KPay requires a bankid tied to the payment method (MoMo/Airtel/Cards) per docs.
+# 63510 = MTN, 63514 = Airtel, 000 = Visa/MasterCard
+BANK_MTN = "63510"
+BANK_AIRTEL = "63514"
+BANK_CARDS = "000"
 
-SITE_URL = os.getenv("SITE_URL")  # e.g. https://your-domain.com
-
-SESSION = requests.Session()
-SESSION.auth = (KPAY_USERNAME, KPAY_PASSWORD)
-SESSION.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
-
-HTTP_TIMEOUT = 20
-
-
-# ----- URL helpers -----
-def _full_url(path: str = "/") -> str:
-    return urljoin(KPAY_BASE_URL, path.lstrip("/"))
-
-
-def _abs_url(request, url_name: str) -> str:
-    rel = reverse(url_name)
-    if SITE_URL:
-        return urljoin(SITE_URL.rstrip("/") + "/", rel.lstrip("/"))
-    return request.build_absolute_uri(rel)
-
-
-# ----- Phone helpers -----
-def normalize_msisdn(raw: Optional[str]) -> str:
+def guess_bankid_from_msisdn(msisdn: str) -> str:
     """
-    Return digits only, normalized to Rwandan international mobile form if possible:
-    - '078xxxxxxx' -> '25078xxxxxxx'
-    - '25078xxxxxxx' stays as is.
+    Very small helper to map Rwandan prefixes -> MTN/Airtel.
+    Adjust if your ranges differ.
     """
-    if not raw:
-        return ""
-    number = "".join(ch for ch in str(raw) if ch.isdigit())
-    if number.startswith("250"):
-        return number
-    if number.startswith("07"):
-        return "250" + number
-    return number
-
-
-def looks_like_rw_momo(msisdn: str) -> bool:
-    """
-    Rwandan mobile money numbers start with 25007 and must be one of:
-    25078..., 25079..., 25072..., 25073...
-    """
-    if not msisdn.startswith("25007"):
-        return False
-    p3 = msisdn[3:6]
-    return p3 in ("078", "079", "072", "073")
-
-
-def _pick_bank_id(msisdn: str, pmethod: str) -> str:
-    if pmethod == "cc":
-        return BANK_CARDS
-    # Airtel 072/073; MTN 078/079
-    p3 = msisdn[3:6] if len(msisdn) >= 6 else ""
-    if p3 in ("072", "073"):
-        return BANK_AIRTEL
-    if p3 in ("078", "079"):
+    # Normalize: remove spaces, starting zeros are fine
+    s = msisdn.replace(" ", "")
+    # Common RW patterns: 25078/079 (MTN), 25072/073 (Airtel) or local 07x…
+    if s.endswith(""):
+        pass
+    if any(s.startswith(p) for p in ("25078", "25079", "078", "079")):
         return BANK_MTN
-    # Default to MTN when unsure (KPay ignores for cards anyway)
+    if any(s.startswith(p) for p in ("25072", "25073", "072", "073")):
+        return BANK_AIRTEL
+    # Fallback to MTN if unsure (you can override in call)
     return BANK_MTN
 
+@dataclass
+class KPayInitResult:
+    ok: bool
+    refid: str
+    tid: str | None
+    checkout_url: str | None
+    retcode: int | None
+    raw: dict
 
-# ----- KPay API calls -----
-def create_kpay_payment(
-    *,
+def _auth() -> HTTPBasicAuth:
+    return HTTPBasicAuth(KPAY_USERNAME, KPAY_PASSWORD)
+
+def _endpoint() -> str:
+    # Docs show host root; some environments expose a subpath for API.
+    return urljoin(KPAY_BASE_URL.rstrip("/") + "/", KPAY_API_PATH.lstrip("/"))
+
+def initiate_payment(
     request,
+    *,
     refid: str,
     amount: int,
     details: str,
-    customer_email: str,
-    customer_name: str,
-    customer_phone: Optional[str],
-    pmethod: str = "cc",  # ✅ default to cards
-) -> Tuple[int, Dict[str, Any]]:
+    email: str,
+    cname: str,
+    msisdn: str,
+    pmethod: str = "momo",  # momo | cc | bank | spenn | smartcash
+    bankid: str | None = None,
+) -> KPayInitResult:
     """
-    Create a payment on KPay.
-
-    Returns:
-        (status_code, dict) — dict should contain retcode==0, tid, url on success.
-
-    Behavior:
-    - Default is CARD checkout (pmethod='cc').
-    - If pmethod=='momo' but MSISDN is not a valid Rwanda MoMo, we auto-switch to cards.
+    Start a payment with KPay (returns a checkout URL or immediate result).
+    Per KPay docs, when accepted, retcode=0, success=1 and a 'url' is returned for checkout.
     """
-    # Normalize and decide final method
-    msisdn = normalize_msisdn(customer_phone or "")
-    if pmethod == "momo" and not looks_like_rw_momo(msisdn):
-        pmethod = "cc"  # fallback to cards
+    if bankid is None:
+        bankid = guess_bankid_from_msisdn(msisdn) if pmethod == "momo" else (BANK_CARDS if pmethod == "cc" else BANK_MTN)
 
-    bankid = _pick_bank_id(msisdn, pmethod)
+    # Build returl (async) + redirecturl (user return)
+    # We include a one-time token on returl to gate webhook calls.
+    returl = request.build_absolute_uri(
+        reverse("payment:kpay_webhook")
+    )
+    if KPAY_WEBHOOK_TOKEN:
+        returl = f"{returl}?{urlencode({'token': KPAY_WEBHOOK_TOKEN})}"
 
-    # Callback URLs
-    returl = _abs_url(request, "payment:kpay_webhook")
-    redirecturl = _abs_url(request, "payment:kpay_return")
+    redirecturl = request.build_absolute_uri(
+        reverse("payment:kpay_return")
+    ) + f"?refid={refid}"
 
-    payload: Dict[str, Any] = {
-        "action": "pay",
-        "msisdn": msisdn or "250780000000",  # required by KPay; ignored for cards
-        "email": customer_email or "",
-        "details": details,
-        "refid": refid,
-        "amount": int(amount),
+    payload = {
+        "action": "pay",                       # required
+        "msisdn": msisdn,                      # required
+        "email": email,                        # required
+        "details": details,                    # required
+        "refid": refid,                        # required (must be unique)
+        "amount": int(amount),                 # required (RWF)
         "currency": "RWF",
-        "cname": customer_name or "",
-        "cnumber": KPAY_CNUMBER,
-        "pmethod": pmethod,                  # cc | momo | bank | spenn | smartcash
-        "retailerid": KPAY_RETAILER_ID,
-        "returl": returl,
-        "redirecturl": redirecturl,
-        "bankid": bankid,
+        "cname": cname,                        # required
+        "cnumber": KPAY_CNUMBER,               # required by docs
+        "pmethod": pmethod,                    # required
+        "retailerid": KPAY_RETAILER_ID,        # required
+        "returl": returl,                      # required (webhook)
+        "redirecturl": redirecturl,            # required
+        "bankid": bankid,                      # required
     }
     if KPAY_LOGO_URL:
         payload["logourl"] = KPAY_LOGO_URL
 
+    url = _endpoint()
     try:
-        res = SESSION.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
-        data = res.json()
-        logging.info("KPay create response (%s): %s", res.status_code, data)
-        return res.status_code, data
+        res = requests.post(url, json=payload, auth=_auth(), timeout=30)
+        data = res.json() if res.headers.get("content-type", "").startswith("application/json") else {}
     except Exception as e:
-        logging.exception("KPay create error: %s", e)
-        return 500, {"error": "network_error", "message": str(e)}
+        logger.exception("KPay initiate_payment network/error: %s", e)
+        return KPayInitResult(False, refid, None, None, None, {"error": str(e)})
 
+    # Typical success: {"reply":"PENDING","url":"https://pay.esicia.com/checkout/..","success":1,"authkey":"..","tid":"..","refid":"..","retcode":0}
+    retcode = data.get("retcode")
+    url_out = data.get("url")
+    tid = data.get("tid")
+    success_flag = bool(data.get("success") == 1) and retcode == 0
 
-def check_kpay_status(*, tid: Optional[str] = None, refid: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
-    payload: Dict[str, Any] = {"action": "checkstatus"}
+    # Some payments might be instantly processed (returns status/01 etc).
+    if "statusid" in data:
+        # statusid "01" => successful immediately
+        success_flag = data.get("statusid") == "01"
+        url_out = None
+
+    return KPayInitResult(success_flag or bool(url_out), refid, tid, url_out, retcode, data)
+
+def check_status(*, refid: str | None = None, tid: str | None = None) -> dict:
+    """
+    Ask KPay for the canonical status (recommended by KPay).
+    Returns JSON like the webhook: {tid, refid, momtransactionid, statusid, statusdesc, ...}
+    """
+    payload = {
+        "action": "checkstatus",   # required
+    }
     if tid:
         payload["tid"] = tid
     if refid:
         payload["refid"] = refid
 
+    url = _endpoint()
     try:
-        res = SESSION.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
-        data = res.json()
-        logging.info("KPay status response (%s): %s", res.status_code, data)
-        return res.status_code, data
+        res = requests.post(url, json=payload, auth=_auth(), timeout=30)
+        return res.json()
     except Exception as e:
-        logging.exception("KPay checkstatus error: %s", e)
-        return 500, {"error": "network_error", "message": str(e)}
+        logger.exception("KPay check_status error: %s", e)
+        return {"error": str(e)}
