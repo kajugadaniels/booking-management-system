@@ -10,9 +10,34 @@ from django.http import JsonResponse, HttpResponseBadRequest, HttpResponse
 
 # --- Helper: build webhook + redirect urls ---
 def _kpay_urls(request):
-    returl = request.build_absolute_uri(reverse('payment:kpay_webhook'))     # webhook target
-    redirecturl = request.build_absolute_uri(reverse('payment:kpay_result')) # final redirect
+    returl = request.build_absolute_uri(reverse('payment:kpay_webhook'))
+    redirecturl = request.build_absolute_uri(reverse('payment:kpay_result'))
     return returl, redirecturl
+
+def _apply_kpay_status(payment_obj, data: dict):
+    tid = data.get("tid") or payment_obj.kpay_tid
+    statusid = data.get("statusid")
+    statusdesc = data.get("statusdesc")
+    payaccount = data.get("payaccount")
+
+    payment_obj.kpay_tid = tid
+    payment_obj.pay_account = payaccount or payment_obj.pay_account
+    payment_obj.status_code = statusid or payment_obj.status_code
+    payment_obj.status_message = statusdesc or payment_obj.status_message
+    payment_obj.raw_gateway_payload = data
+
+    app_status = map_kpay_status_to_app(statusid)
+    payment_obj.status = app_status
+    payment_obj.save(update_fields=[
+        'kpay_tid', 'pay_account', 'status_code', 'status_message', 'raw_gateway_payload', 'status', 'updated_at'
+    ])
+
+def _is_http_url(value: str) -> bool:
+    """Return True only for non-empty absolute http(s) URLs."""
+    if not isinstance(value, str):
+        return False
+    v = value.strip().lower()
+    return v.startswith('http://') or v.startswith('https://')
 
 # --- Helper: update local payment record from KPay JSON ---
 def _apply_kpay_status(payment_obj, data: dict):
