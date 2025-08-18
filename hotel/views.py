@@ -179,7 +179,15 @@ def hotelRooms(request, hotel_id):
     return render(request, 'pages/hotels/rooms/index.html', context)
 
 def roomDetails(request, hotel_id, room_id):
+    """
+    Show a hotel room and allow:
+      - review submission (once per user)
+      - booking -> create local payment refid -> redirect to our KPay payment page
+    Keeps your existing UI behavior (recent invoice in session for display).
+    """
     site_settings = Setting.objects.first()
+
+    # --- Fetch room, hotel, related data ---
     hotel = get_object_or_404(Hotel, id=hotel_id)
     room = get_object_or_404(HotelRoom, id=room_id, hotel=hotel)
     images = room.images.all()
@@ -188,27 +196,35 @@ def roomDetails(request, hotel_id, room_id):
     similar_rooms = HotelRoom.objects.filter(hotel=hotel).exclude(id=room.id)[:7]
     average_rating = reviews.aggregate(avg=Avg('rating'))['avg'] or 0
 
-    review_form = RoomReviewForm() if request.user.is_authenticated else None
-    booking_form = RoomBookingForm() if request.user.is_authenticated else None
-    recent_refid = request.session.pop('recent_refid', None)
+    review_form = None
+    booking_form = None
+    invoice_number = None  # Keep for UI; this will hold our local refid after redirect
 
-    if request.user.is_authenticated and request.method == 'POST':
-        # ---- Review ----
-        if 'submit_review' in request.POST or ('book_room' not in request.POST):
+    # If we just created a booking+payment and redirected back, show the last refid (optional UX)
+    invoice_number = request.session.pop('recent_invoice', None)
+
+    # ===========================
+    #   REVIEWS (authenticated)
+    # ===========================
+    if request.user.is_authenticated:
+        # Review form submits on POSTs that are NOT 'book_room'
+        if request.method == 'POST' and 'book_room' not in request.POST:
             review_form = RoomReviewForm(request.POST)
             if review_form.is_valid():
                 if RoomReview.objects.filter(user=request.user, room=room).exists():
                     messages.warning(request, "You have already submitted a review for this room.")
                 else:
+                    review = review_form.save(commit=False)
+                    review.user = request.user
+                    review.room = room
                     try:
-                        review = review_form.save(commit=False)
-                        review.user = request.user
-                        review.room = room
                         review.save()
 
                         subject = 'Thank You for Your Review!'
                         message = render_to_string('emails/review_thanks.html', {
-                            'user': request.user, 'room': room, 'settings': site_settings
+                            'user': request.user,
+                            'room': room,
+                            'settings': site_settings
                         })
                         send_mail(subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=message)
 
@@ -216,10 +232,15 @@ def roomDetails(request, hotel_id, room_id):
                         return redirect('hotel:roomDetails', hotel_id=hotel.id, room_id=room.id)
                     except IntegrityError:
                         messages.error(request, "You have already submitted a review for this room.")
+        else:
+            review_form = RoomReviewForm()
 
-        # ---- Booking ----
-        if 'book_room' in request.POST:
-            booking_form = RoomBookingForm(request.POST)
+    # ===========================
+    #   BOOKING -> KPay Payment
+    # ===========================
+    if request.user.is_authenticated:
+        if request.method == 'POST' and 'book_room' in request.POST:
+            booking_form = HotelRoomForm.BookingForm(request.POST) if hasattr(HotelRoomForm, 'BookingForm') else RoomBookingForm(request.POST)
             if booking_form.is_valid():
                 booking = booking_form.save(commit=False)
                 booking.user = request.user
@@ -228,56 +249,49 @@ def roomDetails(request, hotel_id, room_id):
 
                 nights = (booking.check_out - booking.check_in).days
                 if nights <= 0:
-                    messages.error(request, "Check-out date must be after Check-in date.")
-                else:
-                    booking.total_price = nights * room.price_per_night
-                    booking.save()
+                    messages.error(request, "Check-out date must be after check-in date.")
+                    return redirect('hotel:roomDetails', hotel_id=hotel.id, room_id=room.id)
 
-                    # Decide payment method
-                    raw_phone = getattr(request.user, "phone_number", "") or ""
-                    normalized = normalize_msisdn(raw_phone)
-                    use_momo = looks_like_rw_momo(normalized)
+                booking.total_price = nights * room.price_per_night
+                booking.save()
 
-                    if use_momo:
-                        if normalized and normalized != raw_phone:
-                            try:
-                                request.user.phone_number = normalized
-                                request.user.save(update_fields=["phone_number"])
-                            except Exception:
-                                pass
-                        pmethod = "momo"
-                        messages.info(
-                            request,
-                            "We recognized a valid Rwanda mobile number on your profile and will use Mobile Money. "
-                            "Your number was normalized to international format (2507…)."
-                        )
-                    else:
-                        pmethod = "cc"
-                        messages.info(
-                            request,
-                            "No valid Rwanda MTN/Airtel number found on your profile, so we’ll route you to secure card checkout. "
-                            "To use Mobile Money next time, add a number starting with 078, 079, 072, or 073 in your profile."
-                        )
+                # --- KPay flow step 1: create local payment with unique refid ---
+                refid = uuid.uuid4().hex
+                RoomPayment.objects.create(
+                    booking=booking,
+                    invoice_number=refid,  # storing KPay 'refid'
+                    status='pending'
+                )
 
-                    refid = str(uuid.uuid4()).replace("-", "")
-                    RoomPayment.objects.create(booking=booking, refid=refid, status='pending')
-                    request.session['recent_refid'] = refid
+                # Save for UI after redirect (optional)
+                request.session['recent_invoice'] = refid
 
-                    # Emails
-                    user_subject = "Your Room Booking Has Been Received"
-                    user_message = render_to_string('emails/user_booking_confirmation.html', {
-                        'user': request.user, 'booking': booking, 'room': room, 'hotel': hotel, 'settings': site_settings
-                    })
-                    send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
+                # --- Emails remain as you had them ---
+                user_subject = "Your Room Booking Has Been Received"
+                user_message = render_to_string('emails/user_booking_confirmation.html', {
+                    'user': request.user,
+                    'booking': booking,
+                    'room': room,
+                    'hotel': hotel,
+                    'settings': site_settings
+                })
+                send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
 
-                    admin_subject = "New Room Booking Received"
-                    admin_message = render_to_string('emails/admin_booking_notification.html', {
-                        'booking': booking, 'user': request.user, 'room': room, 'hotel': hotel, 'settings': site_settings
-                    })
-                    send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
+                admin_subject = "New Room Booking Received"
+                admin_message = render_to_string('emails/admin_booking_notification.html', {
+                    'booking': booking,
+                    'user': request.user,
+                    'room': room,
+                    'hotel': hotel,
+                    'settings': site_settings
+                })
+                send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
 
-                    messages.success(request, f"Booking confirmed for {nights} night(s)! Proceed to payment.")
-                    return redirect(f"{reverse('payment:payRoomBooking', kwargs={'refid': refid})}?method={pmethod}")
+                messages.success(request, f"Booking confirmed for {nights} night(s)! Proceed to payment.")
+                # Redirect to internal payment page; user chooses MTN/Airtel/Card and we call KPay
+                return redirect('payment:payRoomBooking', invoice_number=refid)
+        else:
+            booking_form = RoomBookingForm()
 
     context = {
         'settings': site_settings,
@@ -290,7 +304,7 @@ def roomDetails(request, hotel_id, room_id):
         'similar_rooms': similar_rooms,
         'review_form': review_form,
         'booking_form': booking_form,
-        'refid': recent_refid,
+        'invoice_number': invoice_number,  # optional hint in template
     }
 
     return render(request, 'pages/hotels/rooms/show.html', context)
