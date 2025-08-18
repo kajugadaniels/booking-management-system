@@ -1,0 +1,126 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Processing Payment</title>
+    <style>
+      body {
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        background: #fafafa;
+        margin: 0;
+        padding: 0;
+      }
+      .wrap {
+        max-width: 720px;
+        margin: 8vh auto;
+        padding: 32px;
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      }
+      .title {
+        margin: 0 0 4px;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      .muted {
+        color: #6b7280;
+      }
+      .spinner {
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        border: 3px solid #e5e7eb;
+        border-top-color: #3b82f6;
+        animation: spin 1s linear infinite;
+        margin: 22px auto;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .error {
+        padding: 12px 14px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        border-radius: 10px;
+        margin-top: 14px;
+      }
+      .hint {
+        font-size: 14px;
+        color: #374151;
+        line-height: 1.5;
+        margin-top: 10px;
+      }
+      .small {
+        font-size: 12px;
+        color: #6b7280;
+      }
+      .btn {
+        display: inline-block;
+        margin-top: 16px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: #111827;
+        color: #fff;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1 class="title">Processing your payment…</h1>
+      <p class="muted">
+        {% if mode == 'momo' %}
+          Approve the Mobile Money prompt on your phone to complete payment.
+        {% else %}
+          Waiting for confirmation from the card processor.
+        {% endif %}
+      </p>
+
+      <div class="spinner" aria-hidden="true"></div>
+
+      {% if error %}
+        <div class="error">{{ error }}</div>
+      {% endif %}
+
+      <p class="hint">
+        <strong>Reference:</strong> {{ refid }}<br />
+        This page will update automatically. You can close it after completion.
+      </p>
+      <p class="small">If nothing happens after a while, please check your network or try again.</p>
+    </div>
+
+    <script>
+      ;(function () {
+        const refid = '{{ refid|escapejs }}'
+        let tries = 0
+      
+        function poll() {
+          fetch(`/payment/kpay/status/${refid}/`, { headers: { 'X-Requested-With': 'fetch' } })
+            .then((r) => r.json())
+            .then((res) => {
+              tries++
+              if (res && res.state === 'SUCCESS') {
+                window.location = `/payment/success/?refid=${refid}`
+              } else if (res && res.state === 'FAILED') {
+                window.location = `/payment/failed/?refid=${refid}`
+              } else {
+                if (tries < 120) setTimeout(poll, 2500) // up to ~5 minutes
+                else window.location = `/payment/failed/?refid=${refid}`
+              }
+            })
+            .catch(() => {
+              if (tries < 120) setTimeout(poll, 3500)
+              else window.location = `/payment/failed/?refid=${refid}`
+            })
+        }
+        poll()
+      })()
+    </script>
+  </body>
+</html>
