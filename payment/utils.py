@@ -1,3 +1,4 @@
+# payment/utils.py
 import os
 import json
 import uuid
@@ -5,27 +6,27 @@ import logging
 import requests
 from typing import Optional, Tuple, Dict, Any
 from requests.auth import HTTPBasicAuth
-from datetime import datetime, timedelta
-from django.conf import settings
 
 # --- KPay configuration (see API guide) ---
-# Live  : https://pay.esicia.rw
+# Live   : https://pay.esicia.rw
 # Sandbox: https://pay.esicia.com
-# Auth: Basic (username, password), IP whitelisting
-KPAY_BASE_URL = os.getenv("KPAY_BASE_URL", "https://pay.esicia.com").rstrip("/")
-KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
-KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
-KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")
-KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")  # Customer number at processor level (if provided)
+# Auth   : Basic (username, password), IP whitelisting on KPay side
+KPAY_BASE_URL     = os.getenv("KPAY_BASE_URL", "https://pay.esicia.com").rstrip("/")
+KPAY_USERNAME     = os.getenv("KPAY_USERNAME", "")
+KPAY_PASSWORD     = os.getenv("KPAY_PASSWORD", "")
+KPAY_RETAILER_ID  = os.getenv("KPAY_RETAILER_ID", "")
+KPAY_CNUMBER      = os.getenv("KPAY_CNUMBER", "")  # Optional merchant customer number
+KPAY_LOGO_URL     = (os.getenv("KPAY_LOGO_URL", "") or "").strip()
 
-# Bank codes (from KPay doc)
+# Bank codes (from KPay doc) — overridable via env
 BANK_IDS = {
-    "mtn": "63510",
-    "airtel": "63514",
-    "card": "000",        # Visa/Mastercard
+    "mtn":   os.getenv("KPAY_BANK_ID_MTN",   "63510"),
+    "airtel":os.getenv("KPAY_BANK_ID_AIRTEL","63514"),
+    "card":  os.getenv("KPAY_BANK_ID_CARDS","000"),   # Visa/Mastercard
     "spenn": "63502",
     "smartcash": "63501",
 }
+
 # Timeouts for gateway calls
 HTTP_TIMEOUT = (10, 30)  # (connect, read)
 
@@ -63,7 +64,7 @@ def initiate_payment(
     description: str,
     email: str,
     cname: str,
-    pmethod: str,
+    pmethod: str,        # 'momo' or 'cc'
     bankid: str,
     returl: str,
     redirecturl: str,
@@ -74,36 +75,35 @@ def initiate_payment(
 ) -> Tuple[int, Dict[str, Any]]:
     """
     Initiate a payment with KPay (action='pay').
-    Returns (status_code, response_json). On success retcode=0 and possibly a 'url' for card checkout,
-    and a 'tid' for the created transaction. (See KPay docs.)  :contentReference[oaicite:8]{index=8}
+    On success retcode=0, you'll receive a 'tid' and (for cards) a hosted checkout 'url'.
     """
     assert pmethod in ("momo", "cc", "bank", "spenn", "smartcash")
     payload = {
-        "action": "pay",
-        "msisdn": msisdn or "",                  # required for MoMo
-        "email": email,
-        "details": description,
-        "refid": refid,                          # your unique reference
-        "amount": int(amount),
-        "currency": currency,
-        "cname": cname,
-        "cnumber": cnumber or KPAY_CNUMBER or str(uuid.uuid4().int)[:9],
-        "pmethod": pmethod,
-        "retailerid": KPAY_RETAILER_ID,
-        "returl": returl,                        # webhook
-        "redirecturl": redirecturl,              # final redirect
-        "bankid": bankid,
+        "action":    "pay",
+        "msisdn":    msisdn or "",
+        "email":     email or "",
+        "details":   description,
+        "refid":     refid,
+        "amount":    int(amount),
+        "currency":  currency,
+        "cname":     cname,
+        "cnumber":   cnumber or KPAY_CNUMBER or str(uuid.uuid4().int)[:9],
+        "pmethod":   pmethod,
+        "retailerid":KPAY_RETAILER_ID,
+        "returl":    returl,       # webhook
+        "redirecturl": redirecturl, # user landing
+        "bankid":    bankid,
     }
-    if logourl:
-        payload["logourl"] = logourl
+
+    # Add logo if configured (card page branding)
+    logo_to_send = (logourl or KPAY_LOGO_URL).strip()
+    if logo_to_send:
+        payload["logourl"] = logo_to_send
 
     return _kpay_post(payload)
 
 def check_status(*, refid: Optional[str] = None, tid: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
-    """
-    Check transaction status with KPay (action='checkstatus').
-    KPay recommends relying on checkstatus for the source of truth.  :contentReference[oaicite:9]{index=9}
-    """
+    """Check transaction status with KPay (action='checkstatus')."""
     payload = {"action": "checkstatus"}
     if tid:
         payload["tid"] = tid
@@ -111,16 +111,20 @@ def check_status(*, refid: Optional[str] = None, tid: Optional[str] = None) -> T
         payload["refid"] = refid
     return _kpay_post(payload)
 
-def map_kpay_status_to_app(statusid: Optional[str]) -> str:
+def map_kpay_status_to_app(statusid: Optional[str], statusdesc: Optional[str] = "") -> str:
     """
-    Map KPay statusid to our app status.
+    Map KPay statusid (+ a hint from statusdesc) to our app status.
     - '01' => success
     - '02' => failed
-    - '03' or None/others => pending
-    (KPay error/status codes reference.) :contentReference[oaicite:10]{index=10}
+    - '03' => pending (except if desc indicates final failure like 'Invalid PIN', 'Declined', etc.)
+    - otherwise => pending
     """
     if statusid == "01":
         return "success"
     if statusid == "02":
+        return "failed"
+    # Heuristic: treat common final errors as 'failed' even if statusid isn't '02'
+    desc = (statusdesc or "").lower()
+    if any(k in desc for k in ("invalid pin", "declined", "insufficient", "expired", "timeout")):
         return "failed"
     return "pending"
