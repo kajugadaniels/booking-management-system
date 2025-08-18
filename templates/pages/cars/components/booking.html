@@ -1,106 +1,230 @@
 <div class="inner-column">
-    <form method="POST" class="contact-box-two v2">
-        {% csrf_token %}
-        <span>Price Per Day</span>
-        <h3 class="title">${{ car.price_per_day }}</h3>
+  <form method="POST" class="contact-box-two v2" id="car-booking-form" novalidate>
+    {% csrf_token %}
+    <span>Price Per Day</span>
+    <h3 class="title">${{ car.price_per_day }}</h3>
 
-        {{ booking_form.non_field_errors }}
-        <div class="row">
-            <div class="col-lg-6">
-                <div class="form_boxes">
-                    {{ booking_form.pickup_date.label_tag }} {{ booking_form.pickup_date }}
-                    {{ booking_form.pickup_date.errors }}
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="form_boxes">
-                    {{ booking_form.dropoff_date.label_tag }} {{ booking_form.dropoff_date }}
-                    {{ booking_form.dropoff_date.errors }}
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="form_boxes">
-                    {{ booking_form.pickup_location.label_tag }} {{ booking_form.pickup_location }}
-                    {{ booking_form.pickup_location.errors }}
-                </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="form_boxes">
-                    {{ booking_form.dropoff_location.label_tag }} {{ booking_form.dropoff_location }}
-                    {{ booking_form.dropoff_location.errors }}
-                </div>
-            </div>
-            <div class="col-lg-12">
-                <div class="form_boxes">
-                    {{ booking_form.special_requests.label_tag }} {{ booking_form.special_requests }}
-                </div>
-            </div>
+    {{ booking_form.non_field_errors }}
+    <div class="row">
+      <div class="col-lg-6">
+        <div class="form_boxes">
+          {{ booking_form.pickup_date.label_tag }} {{ booking_form.pickup_date }}
+          {{ booking_form.pickup_date.errors }}
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="form_boxes">
+          {{ booking_form.dropoff_date.label_tag }} {{ booking_form.dropoff_date }}
+          {{ booking_form.dropoff_date.errors }}
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="form_boxes">
+          {{ booking_form.pickup_location.label_tag }} {{ booking_form.pickup_location }}
+          {{ booking_form.pickup_location.errors }}
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="form_boxes">
+          {{ booking_form.dropoff_location.label_tag }} {{ booking_form.dropoff_location }}
+          {{ booking_form.dropoff_location.errors }}
+        </div>
+      </div>
+      <div class="col-lg-12">
+        <div class="form_boxes">
+          {{ booking_form.special_requests.label_tag }} {{ booking_form.special_requests }}
+        </div>
+      </div>
+    </div>
+
+    {% if user.is_authenticated %}
+      <div class="total-price mt-3 mb-2">
+        <strong>Total Price: $<span id="total-price">0.00</span></strong>
+      </div>
+
+      <!-- Payment method -->
+      <div class="mt-3 mb-2">
+        <label class="d-block mb-1"><strong>Choose payment method</strong></label>
+        <div>
+          <label style="margin-right: 16px;">
+            <input type="radio" name="pay_method_ui" value="cc" checked>
+            Pay with Card
+          </label>
+          <label>
+            <input type="radio" name="pay_method_ui" value="momo">
+            Pay with Mobile Money
+          </label>
+        </div>
+      </div>
+
+      <!-- Mobile Money details (hidden unless MoMo selected) -->
+      <div id="momo-section" class="mt-2" style="display:none;">
+        <div class="mb-2">
+          <small class="text-muted">
+            Accepted formats: <code>07XXXXXXXX</code> or <code>2507XXXXXXXX</code>. Valid prefixes: 078/079 (MTN), 072/073 (Airtel).
+          </small>
         </div>
 
-        {% if user.is_authenticated %}
-        <div class="total-price mt-3 mb-2">
-            <strong>Total Price: $<span id="total-price">0.00</span></strong>
+        {% with prof=user.phone_number|default_if_none:'' %}
+        <div class="mb-2">
+          {% if prof %}
+            <label class="d-block mb-1"><strong>Use your profile number?</strong></label>
+            <label style="margin-right: 16px;">
+              <input type="radio" name="use_profile_msisdn" value="yes" checked>
+              Yes ({{ prof }})
+            </label>
+            <label>
+              <input type="radio" name="use_profile_msisdn" value="no">
+              No, I’ll enter a different number
+            </label>
+          {% else %}
+            <input type="hidden" name="use_profile_msisdn" value="no">
+          {% endif %}
         </div>
 
-        <div class="btn-box">
-            <button type="submit" name="book_car" class="side-btn">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
-                    <g fill="none">
-                        <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
-                        <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
-                    </g>
-                </svg>
-                Book Car Now
-            </button>
+        <div id="momo-input-wrapper" style="{% if prof %}display:none;{% endif %}">
+          <label for="momo-input"><strong>Mobile Money number</strong></label>
+          <input
+            id="momo-input"
+            type="tel"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            class="form-control"
+            placeholder="e.g. 0781234567 or 250781234567">
+          <small class="text-muted">We’ll normalize to international format automatically.</small>
         </div>
-        {% else %}
-            <div class="btn-box">
-                <a href="{% url 'auth:getLogin' %}?next={{ request.path }}" class="side-btn">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
-                        <g fill="none">
-                            <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
-                            <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
-                        </g>
-                    </svg>
-                    Sign in with customer account
-                </a>
-            </div>
-        {% endif %}
-    </form>
+        {% endwith %}
+      </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const checkInInput = document.getElementById("id_pickup_date");
-            const checkOutInput = document.getElementById("id_dropoff_date");
-            const pricePerDay = parseFloat("{{ car.price_per_day }}");
-            const totalPriceDisplay = document.getElementById("total-price");
+      <!-- Hidden fields that the view will read -->
+      <input type="hidden" name="pmethod_choice" id="pmethod_choice" value="cc">
+      <input type="hidden" name="momo_msisdn" id="momo_msisdn" value="">
 
-            // Disable past dates for check-in and check-out
-            const today = new Date().toISOString().split("T")[0];
-            checkInInput.setAttribute("min", today);
-            checkOutInput.setAttribute("min", today);
+      <div class="btn-box mt-3">
+        <button type="submit" name="book_car" class="side-btn" id="book-car-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
+            <g fill="none">
+              <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
+              <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
+            </g>
+          </svg>
+          Book Car Now
+        </button>
+      </div>
+    {% else %}
+      <div class="btn-box">
+        <a href="{% url 'auth:getLogin' %}" class="side-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
+            <g fill="none">
+              <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
+              <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
+            </g>
+          </svg>
+          Sign In to Book
+        </a>
+      </div>
+    {% endif %}
+  </form>
 
-            // Calculate total price
-            function calculateTotal() {
-                const checkIn = new Date(checkInInput.value);
-                const checkOut = new Date(checkOutInput.value);
-                const timeDiff = checkOut - checkIn;
-                const nights = timeDiff / (1000 * 60 * 60 * 24);
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const form = document.getElementById("car-booking-form");
+      const checkInInput = document.getElementById("id_pickup_date");
+      const checkOutInput = document.getElementById("id_dropoff_date");
+      const pricePerDay = parseFloat("{{ car.price_per_day }}");
+      const totalPriceDisplay = document.getElementById("total-price");
 
-                if (nights > 0) {
-                    const total = nights * pricePerDay
-                    totalPriceDisplay.textContent = total.toFixed(2);
-                } else {
-                    totalPriceDisplay.textContent = "0.00";
-                }
-            }
+      const methodRadios = document.querySelectorAll('input[name="pay_method_ui"]');
+      const momoSection = document.getElementById("momo-section");
+      const useProfileRadios = document.querySelectorAll('input[name="use_profile_msisdn"]');
+      const momoInputWrapper = document.getElementById("momo-input-wrapper");
+      const momoInput = document.getElementById("momo-input");
 
-            checkInInput.addEventListener("change", function () {
-                checkOutInput.setAttribute("min", checkInInput.value);
-                calculateTotal();
-            });
+      const hiddenMethod = document.getElementById("pmethod_choice");
+      const hiddenMsisdn = document.getElementById("momo_msisdn");
 
-            checkOutInput.addEventListener("change", calculateTotal);
-        });
-    </script>
+      // Disable past dates
+      const today = new Date().toISOString().split("T")[0];
+      checkInInput.setAttribute("min", today);
+      checkOutInput.setAttribute("min", today);
+
+      function calculateTotal() {
+        const checkIn = new Date(checkInInput.value);
+        const checkOut = new Date(checkOutInput.value);
+        const timeDiff = checkOut - checkIn;
+        const days = timeDiff / (1000 * 60 * 60 * 24);
+        totalPriceDisplay.textContent = days > 0 ? (days * pricePerDay).toFixed(2) : "0.00";
+      }
+
+      checkInInput.addEventListener("change", function () {
+        checkOutInput.setAttribute("min", checkInInput.value);
+        calculateTotal();
+      });
+      checkOutInput.addEventListener("change", calculateTotal);
+
+      // Show/hide MoMo UI
+      function refreshMethodUI() {
+        const chosen = document.querySelector('input[name="pay_method_ui"]:checked')?.value || "cc";
+        momoSection.style.display = chosen === "momo" ? "block" : "none";
+        hiddenMethod.value = chosen;
+      }
+      methodRadios.forEach(r => r.addEventListener("change", refreshMethodUI));
+      refreshMethodUI();
+
+      // If user chooses to enter new number, show input
+      function refreshProfileChoice() {
+        const useProfile = document.querySelector('input[name="use_profile_msisdn"]:checked')?.value || "no";
+        if (useProfile === "yes") {
+          momoInputWrapper.style.display = "none";
+        } else {
+          momoInputWrapper.style.display = "block";
+        }
+      }
+      useProfileRadios.forEach(r => r.addEventListener("change", refreshProfileChoice));
+      refreshProfileChoice();
+
+      function normalizeMsisdn(raw) {
+        if (!raw) return "";
+        let digits = ("" + raw).replace(/\D+/g, "");
+        if (digits.startsWith("07")) digits = "250" + digits;
+        return digits;
+      }
+      function isValidRwMomo(msisdn) {
+        // Must be 12 digits, start 2507 and be 078/079/072/073
+        if (!/^2507\d{8}$/.test(msisdn)) return false;
+        const p3 = msisdn.substring(3, 6);
+        return ["078","079","072","073"].includes(p3);
+      }
+
+      // Final guard before submit
+      form.addEventListener("submit", function (e) {
+        const method = document.querySelector('input[name="pay_method_ui"]:checked')?.value || "cc";
+        hiddenMethod.value = method;
+
+        if (method === "momo") {
+          const useProfile = document.querySelector('input[name="use_profile_msisdn"]:checked')?.value || "no";
+          let msisdn = "";
+
+          if (useProfile === "yes") {
+            const profile = "{{ request.user.phone_number|default_if_none:'' }}".trim();
+            msisdn = normalizeMsisdn(profile);
+          } else {
+            msisdn = normalizeMsisdn(momoInput.value);
+          }
+
+          if (!isValidRwMomo(msisdn)) {
+            e.preventDefault();
+            alert("Please enter a valid Rwanda Mobile Money number (078/079/072/073). Example: 0781234567 or 250781234567.");
+            return false;
+          }
+          hiddenMsisdn.value = msisdn;
+        } else {
+          hiddenMsisdn.value = "";
+        }
+
+        // Let the form submit normally
+        return true;
+      });
+    });
+  </script>
 </div>

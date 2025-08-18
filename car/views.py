@@ -102,16 +102,22 @@ def _is_customer_user(user):
 
 def carDetails(request, id):
     """
-    Show a single car, images, features, reviews and similar cars.
-    Allow authenticated users to:
-      - post a review (once)
-      - create a booking -> create a local payment refid -> redirect to our KPay payment page
-    """
-    # --- Global site settings (for email templates) ---
-    site_settings = Setting.objects.first()
+    Car details + booking + review.
 
-    # --- Car & related info ---
+    - Accepts payment method selection from the booking form:
+      * pmethod_choice: 'cc' or 'momo'
+      * momo_msisdn: optional, validated when pmethod_choice == 'momo'
+    - On valid booking, creates a CarPayment and redirects to the payment step
+      with the chosen method (and msisdn if MoMo).
+    """
+    # Local imports keep this function self-contained even if module imports lag behind.
+    from urllib.parse import urlencode
+    from django.conf import settings
+    from payment.utils import validate_and_normalize_momo  # (ok: bool, normalized: str, err: str)
+
+    site_settings = Setting.objects.first()
     car = get_object_or_404(Car, id=id)
+
     images = car.images.all()
     features = Feature.objects.filter(carfeature__car=car)
     reviews = car.reviews.select_related('user').all()
@@ -119,28 +125,31 @@ def carDetails(request, id):
     car_brand = car.car_brand
     similar_cars = Car.objects.filter(car_brand=car_brand, is_available=True).exclude(id=car.id)[:7]
 
-    review_form = None
-    booking_form = None
+    # Only allow our customer user model to post reviews/bookings
+    is_customer = request.user.is_authenticated and isinstance(request.user, UserModel)
+    review_form = CarReviewForm() if is_customer else None
+    booking_form = CarBookingForm() if is_customer else None
 
-    # ===========================
-    #   REVIEWS (authenticated)
-    # ===========================
-    if request.user.is_authenticated:
-        # Handle review submission on POSTs that are NOT booking form submits
-        if request.method == 'POST' and 'book_car' not in request.POST:
+    if request.method == 'POST':
+        # If not a customer user, bounce to login (with return path)
+        if not is_customer:
+            messages.error(request, "Please sign in with your customer account to continue.")
+            login_url = f"{reverse('auth:getLogin')}?next={request.path}"
+            return redirect(login_url)
+
+        # ---- Reviews ----
+        if 'submit_review' in request.POST and review_form:
             review_form = CarReviewForm(request.POST)
             if review_form.is_valid():
-                # each user can only review once per car (enforced in model unique_together; we guard here too)
                 if CarReview.objects.filter(user=request.user, car=car).exists():
                     messages.warning(request, "You have already submitted a review for this car.")
                 else:
-                    review = review_form.save(commit=False)
-                    review.user = request.user
-                    review.car = car
                     try:
+                        review = review_form.save(commit=False)
+                        review.user = request.user
+                        review.car = car
                         review.save()
 
-                        # Send thank-you email
                         subject = 'Thank You for Your Review!'
                         message = render_to_string('emails/car_review_thanks.html', {
                             'user': request.user,
@@ -153,14 +162,9 @@ def carDetails(request, id):
                         return redirect('car:carDetails', id=car.id)
                     except IntegrityError:
                         messages.error(request, "You have already submitted a review for this car.")
-        else:
-            review_form = CarReviewForm()
 
-    # ===========================
-    #   BOOKING -> KPay Payment
-    # ===========================
-    if request.user.is_authenticated:
-        if request.method == 'POST' and 'book_car' in request.POST:
+        # ---- Booking ----
+        if 'book_car' in request.POST and booking_form:
             booking_form = CarBookingForm(request.POST)
             if booking_form.is_valid():
                 booking = booking_form.save(commit=False)
@@ -168,51 +172,75 @@ def carDetails(request, id):
                 booking.car = car
                 booking.status = 'pending'
 
-                # Compute total (simple day-count x price_per_day)
                 days = (booking.dropoff_date - booking.pickup_date).days
                 if days <= 0:
-                    messages.error(request, "Drop-off date must be after the pickup date.")
-                    return redirect('car:carDetails', id=car.id)
+                    messages.error(request, "Dropoff date must be after pickup date.")
+                else:
+                    booking.total_price = days * car.price_per_day
+                    booking.save()
 
-                booking.total_price = days * car.price_per_day
-                booking.save()
+                    # Create our internal payment reference
+                    refid = str(uuid.uuid4()).replace("-", "")
+                    CarPayment.objects.create(booking=booking, refid=refid, status='pending')
+                    request.session['recent_refid'] = refid
 
-                # --- KPay flow step 1: create local payment with unique refid ---
-                refid = uuid.uuid4().hex  # our unique payment reference
-                CarPayment.objects.create(
-                    booking=booking,
-                    invoice_number=refid,    # store KPay 'refid' in invoice_number field
-                    status='pending'
-                )
+                    # Read method + optional msisdn from the form (set by the booking widget JS)
+                    pmethod_choice = (request.POST.get("pmethod_choice") or "cc").lower()
+                    msisdn_post = (request.POST.get("momo_msisdn") or "").strip()
 
-                # Store for next page (optional, for UI hints)
-                request.session['recent_invoice'] = refid
+                    # Build query for the payment step
+                    query = {"method": pmethod_choice}
 
-                # --- Emails: user & admin (unchanged) ---
-                user_subject = "Your Car Booking Has Been Received"
-                user_message = render_to_string('emails/user_car_booking_confirmation.html', {
-                    'user': request.user,
-                    'booking': booking,
-                    'car': car,
-                    'settings': site_settings
-                })
-                send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
+                    if pmethod_choice == "momo":
+                        # Server-side validation/normalization for safety
+                        ok, normalized, err = validate_and_normalize_momo(msisdn_post)
+                        if not ok:
+                            messages.error(request, err or "Please provide a valid Rwanda Mobile Money number (078/079/072/073).")
+                            # Re-render with context so the user can correct the number
+                            context = {
+                                'settings': site_settings,
+                                'car': car,
+                                'images': images,
+                                'features': features,
+                                'reviews': reviews,
+                                'average_rating': round(average_rating, 1),
+                                'similar_cars': similar_cars,
+                                'review_form': review_form,
+                                'booking_form': booking_form,
+                                'is_customer': is_customer,
+                            }
+                            return render(request, 'pages/cars/show.html', context)
 
-                admin_subject = "New Car Booking Received"
-                admin_message = render_to_string('emails/admin_car_booking_notification.html', {
-                    'booking': booking,
-                    'user': request.user,
-                    'car': car,
-                    'settings': site_settings
-                })
-                send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
+                        query["msisdn"] = normalized
 
-                messages.success(request, f"Booking confirmed for {days} day(s)! Proceed to payment.")
-                # Redirect to our internal clean payment page, where user chooses MTN/Airtel/Card and we call KPay
-                return redirect('payment:payCarBooking', invoice_number=refid)
-        else:
-            booking_form = CarBookingForm()
+                        # Optionally persist normalized phone on profile (non-blocking)
+                        try:
+                            if getattr(request.user, "phone_number", "") != normalized:
+                                request.user.phone_number = normalized
+                                request.user.save(update_fields=["phone_number"])
+                        except Exception:
+                            pass  # don't break booking if saving profile fails
 
+                    # Emails
+                    user_subject = "Your Car Booking Has Been Received"
+                    user_message = render_to_string('emails/user_car_booking_confirmation.html', {
+                        'user': request.user, 'booking': booking, 'car': car, 'settings': site_settings
+                    })
+                    send_mail(user_subject, '', settings.EMAIL_HOST_USER, [request.user.email], html_message=user_message)
+
+                    admin_subject = "New Car Booking Received"
+                    admin_message = render_to_string('emails/admin_car_booking_notification.html', {
+                        'booking': booking, 'user': request.user, 'car': car, 'settings': site_settings
+                    })
+                    send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
+
+                    messages.success(request, f"Booking created for {days} day(s). Proceed to payment.")
+
+                    # Redirect to payment with the chosen method (+ msisdn if MoMo)
+                    pay_url = reverse('payment:payCarBooking', kwargs={'refid': refid})
+                    return redirect(f"{pay_url}?{urlencode(query)}")
+
+    # ---- Render page ----
     context = {
         'settings': site_settings,
         'car': car,
@@ -223,6 +251,7 @@ def carDetails(request, id):
         'similar_cars': similar_cars,
         'review_form': review_form,
         'booking_form': booking_form,
+        'is_customer': is_customer,
     }
 
     return render(request, 'pages/cars/show.html', context)
