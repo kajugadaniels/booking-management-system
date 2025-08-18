@@ -64,3 +64,19 @@ Traceback (most recent call last):
     raise NoReverseMatch(msg)
 django.urls.exceptions.NoReverseMatch: Reverse for ' ' not found. ' ' is not a valid view function or pattern name.
 "POST /payment/car/aff7f143bc9b4a998505c08845825427/pay/ HTTP/1.1" 500 103709
+Internal Server Error: /payment/kpay/status/da47e2c76a8f440992c745963d8b8ff8/
+Traceback (most recent call last):
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\venv\Lib\site-packages\django\contrib\auth\decorators.py", line 23, in _wrapper_view
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 306, in kpay_status_api
+    _apply_kpay_status(payment, data or {})
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BabaYaga\Desktop\projects\pluto\payment\views.py", line 60, in _apply_kpay_status
+    payment_obj.status = map_kpay_status_to_app(statusid, statusdesc)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+TypeError: map_kpay_status_to_app() takes 1 positional argument but 2 were given
+"GET /payment/kpay/status/da47e2c76a8f440992c745963d8b8ff8/ HTTP/1.1" 500 88374

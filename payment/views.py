@@ -1,4 +1,3 @@
-# payment/views.py
 import os
 import json
 import re
@@ -17,6 +16,7 @@ from payment.utils import (
     check_status,
     map_kpay_status_to_app,
     BANK_IDS,
+    KPAY_BASE_URL,  # used for card-checkout fallback
 )
 
 # ------------------------------------------------------------
@@ -24,7 +24,11 @@ from payment.utils import (
 # ------------------------------------------------------------
 
 def _abs_url(request, path_name: str) -> str:
-    """Build absolute URL for a named path, preferring SITE_URL when provided."""
+    """
+    Build absolute URL for a named path.
+    Prefer SITE_URL (often required/whitelisted by the gateway) and
+    fall back to request.build_absolute_uri().
+    """
     site = (os.getenv("SITE_URL") or "").strip().rstrip("/")
     path = reverse(path_name)
     if site:
@@ -43,6 +47,23 @@ def _is_http_url(value: str) -> bool:
         return False
     v = value.strip().lower()
     return v.startswith('http://') or v.startswith('https://')
+
+def _checkout_url_from_kpay_response(data: dict) -> str | None:
+    """
+    Prefer the 'url' returned by KPay; when it's empty, build a
+    deterministic fallback using KPAY_BASE_URL and 'tid':
+        {KPAY_BASE_URL}/checkout/{tid}
+    """
+    url = (data or {}).get("url")
+    if _is_http_url(url):
+        return url
+
+    tid = (data or {}).get("tid")
+    if tid:
+        base = (os.getenv("KPAY_BASE_URL") or KPAY_BASE_URL or "https://pay.esicia.com").rstrip("/")
+        return f"{base}/checkout/{tid}"
+
+    return None
 
 def _apply_kpay_status(payment_obj, data: dict):
     """Apply a KPay response/webhook to our local payment object."""
@@ -88,7 +109,7 @@ def payRoomBooking(request, invoice_number):
     """
     Room payment page:
       - MoMo: stay on page and poll; user approves on device.
-      - Card: redirect to hosted checkout if 'url' is returned.
+      - Card: redirect to hosted checkout ('url') or fallback /checkout/{tid}.
     """
     payment = get_object_or_404(RoomPayment, invoice_number=invoice_number)
 
@@ -120,7 +141,6 @@ def payRoomBooking(request, invoice_number):
         payment.pay_method = pmethod
         payment.save(update_fields=['pay_method', 'updated_at'])
 
-        # Initiate charge
         status_code, data = initiate_payment(
             refid=payment.invoice_number,
             amount=int(payment.booking.total_price),
@@ -134,22 +154,27 @@ def payRoomBooking(request, invoice_number):
             msisdn=msisdn,
         )
 
-        # Persist response + map status
         payment.kpay_tid = (data or {}).get('tid') or payment.kpay_tid
         _apply_kpay_status(payment, data or {})
 
-        # Surface message (useful while testing)
+        # Helpful message (esp. for MoMo test cases like "Invalid PIN")
         statusdesc = (data or {}).get('statusdesc')
         if statusdesc:
             (messages.error if "invalid pin" in statusdesc.lower() else messages.info)(request, statusdesc)
 
-        checkout_url = (data or {}).get('url')
+        # Card: redirect to provided URL or fallback to /checkout/{tid}
         if pmethod == 'cc':
-            if _is_http_url(checkout_url):
+            checkout_url = _checkout_url_from_kpay_response(data or {})
+            if checkout_url:
                 return HttpResponseRedirect(checkout_url)
-            messages.error(request, "Card checkout link was not returned by the payment gateway. Make sure card acquiring is enabled for your merchant and bank id is correct.")
+            messages.error(
+                request,
+                "Card checkout could not be started (no URL/tid). Please verify that card acquiring is enabled "
+                "for your merchant and that KPAY_BANK_ID_CARDS is correct."
+            )
             return redirect('payment:payRoomBooking', invoice_number=payment.invoice_number)
 
+        # MoMo stays on page
         messages.info(request, "Payment request sent. If using Mobile Money, approve the prompt on your phone, then the status here will update.")
         return redirect('payment:payRoomBooking', invoice_number=payment.invoice_number)
 
@@ -165,7 +190,7 @@ def payCarBooking(request, invoice_number):
     """
     Car payment page:
       - MoMo: stay on page and poll; user approves on device.
-      - Card: redirect to hosted checkout if 'url' is returned.
+      - Card: redirect to hosted checkout ('url') or fallback /checkout/{tid}.
     """
     payment = get_object_or_404(CarPayment, invoice_number=invoice_number)
 
@@ -217,13 +242,19 @@ def payCarBooking(request, invoice_number):
         if statusdesc:
             (messages.error if "invalid pin" in statusdesc.lower() else messages.info)(request, statusdesc)
 
-        checkout_url = (data or {}).get('url')
+        # Card: redirect to provided URL or fallback to /checkout/{tid}
         if pmethod == 'cc':
-            if _is_http_url(checkout_url):
+            checkout_url = _checkout_url_from_kpay_response(data or {})
+            if checkout_url:
                 return HttpResponseRedirect(checkout_url)
-            messages.error(request, "Card checkout link was not returned by the payment gateway. Make sure card acquiring is enabled for your merchant and bank id is correct.")
+            messages.error(
+                request,
+                "Card checkout could not be started (no URL/tid). Please verify that card acquiring is enabled "
+                "for your merchant and that KPAY_BANK_ID_CARDS is correct."
+            )
             return redirect('payment:payCarBooking', invoice_number=payment.invoice_number)
 
+        # MoMo stays on page
         messages.info(request, "Payment request sent. If using Mobile Money, approve the prompt on your phone, then the status here will update.")
         return redirect('payment:payCarBooking', invoice_number=payment.invoice_number)
 
