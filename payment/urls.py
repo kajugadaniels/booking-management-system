@@ -9,7 +9,8 @@ urlpatterns = [
     path('room/<str:invoice_number>/pay/', payRoomBooking, name='payRoomBooking'),
     path('car/<str:invoice_number>/pay/', payCarBooking, name='payCarBooking'),
 
-    # --- KPay endpoints ---
-    path('kpay/webhook/', kpay_webhook, name='kpay_webhook'),    # returl (async)
-    path('kpay/return/', kpay_return, name='kpay_return'),       # redirecturl (sync)
+    # KPay callbacks & helpers
+    path('kpay/webhook/', kpay_webhook, name='kpay_webhook'),
+    path('kpay/result/', kpay_result, name='kpay_result'),
+    path('kpay/status/<str:refid>/', kpay_status_api, name='kpay_status_api'),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT) + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
