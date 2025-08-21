@@ -14,14 +14,8 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from payment.models import *  # CarPayment, RoomPayment, (optionally) KPayPayment
-from payment.utils import (
-    create_kpay_payment,
-    check_kpay_status,
-    validate_and_normalize_momo,
-    normalize_msisdn,
-    looks_like_rw_momo,
-)
+from payment.models import *
+from payment.utils import *
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +25,7 @@ def _update_local_payment(refid: str, *, statusid: str, statusdesc: str = "", ti
     Best-effort: update any local payment records that use this refid.
     Works with CarPayment and RoomPayment if present.
     """
-    # KPay's "01" == success; "03"/"0" are pending; others are failure
+    # KPay "01" == success; "03"/"0" are pending; others are failure
     mapped = "pending"
     if statusid == "01":
         mapped = "paid"
@@ -71,6 +65,43 @@ def _update_local_payment(refid: str, *, statusid: str, statusdesc: str = "", ti
         pass
 
 
+def _persist_session_refs(request, *, refid: str, tid: Optional[str] = None, method: Optional[str] = None):
+    """
+    Store last known identifiers so the redirect view can recover
+    even if the provider doesn't send query params back.
+    """
+    request.session["kpay_last_refid"] = refid
+    if tid:
+        request.session["kpay_last_tid"] = tid
+    if method:
+        request.session["kpay_last_method"] = method
+    request.session.modified = True
+
+
+def _extract_refid_from_request(request) -> str:
+    """
+    Be liberal in what we accept: handle common param name variants
+    and fall back to session if query is empty.
+    """
+    ref_candidates = [
+        request.GET.get("refid"),
+        request.GET.get("ref"),
+        request.GET.get("Ref"),
+        request.GET.get("reference"),
+        request.GET.get("tx_ref"),
+        request.GET.get("trxref"),
+        request.session.get("kpay_last_refid"),
+    ]
+    for v in ref_candidates:
+        if v:
+            return str(v)
+    return ""
+
+
+def _extract_tid_from_request(request) -> str:
+    return str(request.GET.get("tid") or request.session.get("kpay_last_tid") or "")
+
+
 def _start_and_route(
     request,
     *,
@@ -85,10 +116,13 @@ def _start_and_route(
     """
     Create payment on KPay and route accordingly.
     - For CARD: redirect to checkout URL if KPay returns one.
-    - For MoMo : show processing page that polls status.
+    - For MoMo: show processing page that polls status.
     """
     if pmethod not in ("cc", "momo"):
         return HttpResponseBadRequest("Unknown payment method")
+
+    # Persist ref for later recovery on browser redirect
+    _persist_session_refs(request, refid=refid, method=pmethod)
 
     if pmethod == "momo":
         ok, normalized, err = validate_and_normalize_momo(msisdn or "")
@@ -96,12 +130,7 @@ def _start_and_route(
             return render(
                 request,
                 "pages/payment/processing.html",
-                {
-                    "refid": refid,
-                    "mode": "momo",
-                    "error": err,
-                    "can_retry": True,
-                },
+                {"refid": refid, "mode": "momo", "error": err, "can_retry": True},
                 status=400,
             )
         msisdn = normalized
@@ -118,12 +147,17 @@ def _start_and_route(
         customer_name=customer_name,
         customer_phone=msisdn,
         pmethod=pmethod,
+        # TIP (optional): ensure your create_kpay_payment uses this to append ?refid=...
+        # redirect_url=f"{settings.KPAY_REDIRECT_URL}?refid={refid}",
     )
 
-    # Save TID into local records if present
+    # Save TID into session and local records if present
     tid = str(data.get("tid") or "")
     statusid = str(data.get("statusid") or "")
     statusdesc = str(data.get("statusdesc") or "")
+    if tid:
+        _persist_session_refs(request, refid=refid, tid=tid, method=pmethod)
+
     try:
         _update_local_payment(refid, statusid=statusid or "03", statusdesc=statusdesc, tid=tid or None)
     except Exception:
@@ -240,6 +274,10 @@ def kpay_webhook(request):
     except Exception:
         pass
 
+    # keep session hints fresh (helps when user comes back without params)
+    if refid:
+        _persist_session_refs(request, refid=refid, tid=tid or None)
+
     return JsonResponse({"refid": refid, "tid": tid, "reply": "OK"})
 
 
@@ -269,21 +307,35 @@ def kpay_status(request, refid: str):
 def kpay_redirect(request):
     """
     Browser redirect landing page for card payments.
-    We still verify via checkstatus for safety and then go to our success/failure pages.
+    Be tolerant of missing query params: recover ref/tid from session,
+    verify with KPay, update local rows, then route to success/failed.
     """
-    refid = request.GET.get("refid") or ""
-    tid = request.GET.get("tid") or ""
-    statusid_hint = request.GET.get("statusid") or ""
+    refid = _extract_refid_from_request(request)
+    tid = _extract_tid_from_request(request)
 
     if not refid and not tid:
-        return HttpResponseBadRequest("Missing ref")
+        # Don't show a cryptic error; guide the user gracefully
+        # (failed page also lets support identify the case)
+        return render(
+            request,
+            "pages/payment/failed.html",
+            {"refid": "", "error": "Reference not found. If you were charged, please contact support."},
+            status=400,
+        )
 
     code, data = check_kpay_status(refid=refid or None, tid=tid or None)
-    statusid = str(data.get("statusid") or statusid_hint)
+    statusid = str(data.get("statusid") or "")
+    statusdesc = str(data.get("statusdesc") or "")
+    resolved_ref = str(data.get("refid") or refid or request.session.get("kpay_last_refid") or "")
+
+    try:
+        _update_local_payment(resolved_ref, statusid=statusid or "03", statusdesc=statusdesc, tid=str(data.get("tid") or tid or ""))
+    except Exception:
+        pass
 
     if statusid == "01":
-        return redirect(f"{reverse('payment:payment_success')}?refid={refid}")
-    return redirect(f"{reverse('payment:payment_failed')}?refid={refid}")
+        return redirect(f"{reverse('payment:payment_success')}?refid={resolved_ref}")
+    return redirect(f"{reverse('payment:payment_failed')}?refid={resolved_ref}")
 
 
 # ===== Final simple pages =====
@@ -293,4 +345,9 @@ def payment_success(request):
 
 
 def payment_failed(request):
-    return render(request, "pages/payment/failed.html", {"refid": request.GET.get("refid", "")})
+    # 'error' is optional; templates can show a friendly hint if provided
+    return render(
+        request,
+        "pages/payment/failed.html",
+        {"refid": request.GET.get("refid", ""), "error": request.GET.get("error", "")},
+    )

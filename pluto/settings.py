@@ -89,27 +89,27 @@ WSGI_APPLICATION = 'pluto.wsgi.application'
 #     }
 # }
 
-# DATABASES =  {
-#     'default': {
-#         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': os.getenv("MYSQL_DB"),
-#         'USER': os.getenv("MYSQL_USER"),
-#         'PASSWORD': os.getenv("MYSQL_PASSWORD"),
-#         'HOST': os.getenv("MYSQL_HOST"),
-#         'PORT': os.getenv("MYSQL_PORT"),
-#     }
-# }
-
-DATABASES = {
+DATABASES =  {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv("POSTGRES_DB", ""),
-        'USER': os.getenv("POSTGRES_USER", ""),
-        'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
-        'HOST': os.getenv("POSTGRES_HOST", ""),
-        'PORT': os.getenv("POSTGRES_PORT", ""),
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': os.getenv("MYSQL_DB"),
+        'USER': os.getenv("MYSQL_USER"),
+        'PASSWORD': os.getenv("MYSQL_PASSWORD"),
+        'HOST': os.getenv("MYSQL_HOST"),
+        'PORT': os.getenv("MYSQL_PORT"),
     }
 }
+
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': os.getenv("POSTGRES_DB", ""),
+#         'USER': os.getenv("POSTGRES_USER", ""),
+#         'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
+#         'HOST': os.getenv("POSTGRES_HOST", ""),
+#         'PORT': os.getenv("POSTGRES_PORT", ""),
+#     }
+# }
 
 
 # Password validation
@@ -167,7 +167,7 @@ CORS_ALLOW_ALL_ORIGINS = True
 AUTH_USER_MODEL = 'account.User'
 
 # Email Backend Configuration
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_USE_TLS = False  # Local mail doesn't use TLS
 EMAIL_PORT = 25
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
