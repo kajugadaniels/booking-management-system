@@ -1,10 +1,12 @@
 from base.models import *
 from partner.forms import *
 from django.contrib import messages
+from django.core.mail import send_mail
 from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout
 from partner.decorators import partner_required
 from partner.models import Partner as PartnerUser
+from django.template.loader import render_to_string
 from django.core.exceptions import PermissionDenied
 
 def getRegister(request):
@@ -135,8 +137,33 @@ def permission_denied_view(request, exception=None):
     return render(request, 'partners/pages/403.html', status=403)
 
 def forgetPassword(request):
-    context = {
+    form = PasswordResetRequestForm()
 
+    if request.method == 'POST':
+        form = PasswordResetRequestForm(request.POST)
+        if form.is_valid():
+            email = form.cleaned_data['email']
+            try:
+                user = User.objects.get(email=email)
+                otp = f"{random.randint(100000, 999999)}"
+                user.reset_otp = otp
+                user.otp_created_at = timezone.now()
+                user.save()
+
+                subject = 'Pluto Booking - Password Reset OTP'
+                message = render_to_string('emails/reset_otp.html', {
+                    'user': user,
+                    'otp': otp,
+                })
+                send_mail(subject, '', settings.EMAIL_HOST_USER, [user.email], html_message=message)
+
+                messages.success(request, f"OTP has been sent to {user.email}.")
+                return redirect('auth:resetPassword', email=user.email)
+            except User.DoesNotExist:
+                messages.error(request, "No account found with this email.")
+
+    context = {
+        'form': form,
     }
 
     return render(request, 'partners/pages/auth/forget-password.html', context)
