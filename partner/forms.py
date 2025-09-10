@@ -118,3 +118,27 @@ class PartnerChangePasswordForm(forms.Form):
         if new != confirm:
             self.add_error('confirm_new_password', "New passwords do not match.")
         return cleaned
+
+class PasswordResetRequestForm(forms.Form):
+    email = forms.EmailField(
+        widget=forms.EmailInput(
+            attrs={
+                'placeholder': 'Enter your registered email'
+                }
+            )
+        )
+
+class OTPVerificationForm(forms.Form):
+    otp = forms.CharField(
+        max_length=6,
+        widget=forms.TextInput(attrs={'placeholder': 'Enter OTP'}),
+        label="OTP"
+    )
+    new_password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'placeholder': 'New Password'}),
+        label="New Password"
+    )
+    confirm_password = forms.CharField(
+        widget=forms.PasswordInput(attrs={'placeholder': 'Confirm New Password'}),
+        label="Confirm Password"
+    )
