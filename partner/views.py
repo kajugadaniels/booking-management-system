@@ -136,3 +136,6 @@ def permission_denied_view(request, exception=None):
 
 def forgetPassword(request):
     return render(request, 'partners/pages/auth/forget-password.html', context)
+
+def resetPassword(request):
+    return render(request, 'partners/pages/auth/reset-password.html', context)
