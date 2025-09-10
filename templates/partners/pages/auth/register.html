@@ -27,8 +27,31 @@
 <body>
     <div class="container-fluid">
         <div class="row">
-            <div class="col-xl-7 d-none d-xl-block">
-                <img class="bg-img-cover bg-center" src="https://www.kcc.rw/uploads/9/8/2/4/98249186/dome-business-class-lounge_orig.jpg" alt="looginpage" />
+            <div class="col-xl-7 d-none d-xl-block p-0">
+                <div
+                    style="
+                    position: relative;
+                    min-height: 100vh;
+                    background: url('https://www.kcc.rw/uploads/9/8/2/4/98249186/dome-business-class-lounge_orig.jpg') center / cover no-repeat;
+                    "
+                >
+                    <!-- soft gradient overlay for contrast -->
+                    <div style="position:absolute; inset:0; background:linear-gradient(135deg, rgba(0,0,0,.55), rgba(0,0,0,.25));"></div>
+
+                    <!-- top-left logo (update the src path if your logo file differs) -->
+                    <a href="/" aria-label="Pluto Booking"
+                    style="
+                        position: absolute; top: 24px; left: 24px; z-index: 1;
+                        display: inline-flex; align-items: center; gap: .5rem;
+                        padding: 8px 12px; border-radius: 12px;
+                        background: rgba(255,255,255,.08);
+                        border: 1px solid rgba(255,255,255,.2);
+                        backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+                    ">
+                    <img src="{% static 'images/logo-w.png' %}" alt="Pluto Booking" 
+                        style="height: 40px; width: auto; display: block; filter: drop-shadow(0 1px 4px rgba(0,0,0,.4));" />
+                    </a>
+                </div>
             </div>
             <div class="col-xl-5 p-0">
                 <div class="login-card login-dark">
