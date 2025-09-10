@@ -123,7 +123,8 @@ class PasswordResetRequestForm(forms.Form):
     email = forms.EmailField(
         widget=forms.EmailInput(
             attrs={
-                'placeholder': 'Enter your registered email'
+                    'class': 'form-control',
+                    'placeholder': 'Enter your registered email'
                 }
             )
         )
