@@ -132,14 +132,14 @@ class PasswordResetRequestForm(forms.Form):
 class OTPVerificationForm(forms.Form):
     otp = forms.CharField(
         max_length=6,
-        widget=forms.TextInput(attrs={'placeholder': 'Enter OTP'}),
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Enter OTP'}),
         label="OTP"
     )
     new_password = forms.CharField(
-        widget=forms.PasswordInput(attrs={'placeholder': 'New Password'}),
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'New Password'}),
         label="New Password"
     )
     confirm_password = forms.CharField(
-        widget=forms.PasswordInput(attrs={'placeholder': 'Confirm New Password'}),
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Confirm New Password'}),
         label="Confirm Password"
     )

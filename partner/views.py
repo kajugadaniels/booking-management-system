@@ -159,7 +159,7 @@ def forgetPassword(request):
                 send_mail(subject, '', settings.EMAIL_HOST_USER, [user.email], html_message=message)
 
                 messages.success(request, f"OTP has been sent to {user.email}.")
-                return redirect('auth:resetPassword', email=user.email)
+                return redirect('partners:resetPassword', email=user.email)
             except User.DoesNotExist:
                 messages.error(request, "No account found with this email.")
 
@@ -176,7 +176,7 @@ def resetPassword(request, email):
         user = User.objects.get(email=email)
     except User.DoesNotExist:
         messages.error(request, "Invalid password reset link.")
-        return redirect('auth:forgetPassword')
+        return redirect('partners:forgetPassword')
 
     if request.method == 'POST':
         form = OTPVerificationForm(request.POST)
@@ -197,7 +197,7 @@ def resetPassword(request, email):
                 user.otp_created_at = None
                 user.save()
                 messages.success(request, "Password updated successfully. Please log in.")
-                return redirect('auth:getLogin')
+                return redirect('partners:getLogin')
 
     context = {
         'form': form,
