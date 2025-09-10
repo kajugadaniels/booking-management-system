@@ -1,121 +1,133 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="eStock" />
-    <meta name="keywords" content="eStock" />
-    <meta name="author" content="pixelstrap" />
-    <link rel="icon" href="{% static 'images/favicon-w.png' %}" type="image/x-icon" />
-    <link rel="shortcut icon" href="{% static 'images/favicon-w.png' %}" type="image/x-icon" />
-    <title>Pluto Booking - Login</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100;200;300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet" />
-    <link rel="stylesheet" type="text/css" href="{% static 'partners/css/font-awesome.css' %}" />
-    <link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/icofont.css' %}" />
-    <link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/themify.css' %}" />
-    <link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/flag-icon.css' %}" />
-    <link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/feather-icon.css' %}" />
-    <link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/bootstrap.css' %}" />
-    <link rel="stylesheet" type="text/css" href="{% static 'partners/css/style.css' %}" />
-    <link rel="stylesheet" type="text/css" href="{% static 'partners/css/responsive.css' %}" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css"/>
-  </head>
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<meta name="description" content="eStock" />
+	<meta name="keywords" content="eStock" />
+	<meta name="author" content="pixelstrap" />
+	<link rel="icon" href="{% static 'images/favicon-w.png' %}" type="image/x-icon" />
+	<link rel="shortcut icon" href="{% static 'images/favicon-w.png' %}" type="image/x-icon" />
+	<title>Pluto Booking - Login</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+	<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100;200;300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet" />
+	<link rel="stylesheet" type="text/css" href="{% static 'partners/css/font-awesome.css' %}" />
+	<link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/icofont.css' %}" />
+	<link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/themify.css' %}" />
+	<link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/flag-icon.css' %}" />
+	<link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/feather-icon.css' %}" />
+	<link rel="stylesheet" type="text/css" href="{% static 'partners/css/vendors/bootstrap.css' %}" />
+	<link rel="stylesheet" type="text/css" href="{% static 'partners/css/style.css' %}" />
+	<link rel="stylesheet" type="text/css" href="{% static 'partners/css/responsive.css' %}" />
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css"/>
+</head>
 
-  <body>
-    <div class="container-fluid">
-      <div class="row">
-        <div class="col-xl-7 d-none d-xl-block p-0">
-          <div
-            style="
-              position: relative;
-              min-height: 100vh;
-              background: url('https://www.kcc.rw/uploads/9/8/2/4/98249186/dome-business-class-lounge_orig.jpg') center / cover no-repeat;
-            "
-          >
-            <!-- soft gradient overlay for contrast -->
-            <div style="position:absolute; inset:0; background:linear-gradient(135deg, rgba(0,0,0,.55), rgba(0,0,0,.25));"></div>
+<body>
+	<div class="container-fluid">
+		<div class="row">
+			<div class="col-xl-7 d-none d-xl-block p-0">
+				<div
+					style="
+						position: relative;
+						min-height: 100vh;
+						background: url('https://www.kcc.rw/uploads/9/8/2/4/98249186/dome-business-class-lounge_orig.jpg') center / cover no-repeat;
+					"
+				>
+					<!-- soft gradient overlay for contrast -->
+					<div style="position:absolute; inset:0; background:linear-gradient(135deg, rgba(0,0,0,.55), rgba(0,0,0,.25));"></div>
 
-            <!-- top-left logo (update the src path if your logo file differs) -->
-            <a href="/" aria-label="Pluto Booking"
-              style="
-                position: absolute; top: 24px; left: 24px; z-index: 1;
-                display: inline-flex; align-items: center; gap: .5rem;
-                padding: 8px 12px; border-radius: 12px;
-                background: rgba(255,255,255,.08);
-                border: 1px solid rgba(255,255,255,.2);
-                backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-              ">
-              <img src="{% static 'images/logo-w.png' %}" alt="Pluto Booking" 
-                  style="height: 40px; width: auto; display: block; filter: drop-shadow(0 1px 4px rgba(0,0,0,.4));" />
-            </a>
-          </div>
-        </div>
-        <div class="col-xl-5 p-0">
-          <div class="login-card login-dark">
-            <div>
-              <div>
-                <a class="logo text-start" href="#">Welcome Again at Pluto Booking</a>
-              </div>
-              <div class="login-main">
-                <form class="theme-form" method="POST">
-                  {% csrf_token %}
-                  {% if messages %}
-                    {% for msg in messages %}
-                      {% if 'error' in msg.tags %}
-                        <div class="alert alert-danger">{{ msg }}</div>
-                      {% elif 'success' in msg.tags %}
-                        <div class="alert alert-success">{{ msg }}</div>
-                      {% else %}
-                        <div class="alert alert-info">{{ msg }}</div>
-                      {% endif %}
-                    {% endfor %}
-                  {% endif %}
-                  <h4>Log in to account</h4>
-                  <p>by entering the user's email and password</p>
-                  <div class="form-group">
-                    <label class="col-form-label">Email Address</label>
-                    {{ form.email }}
-                  </div>
-                  <div class="form-group">
-                    <label class="col-form-label">Password</label>
-                    <div class="form-input position-relative">{{ form.password }}</div>
-                  </div>
-                  <p class="mt-2 mb-3 text-sm">
-                    Don't have an account? <a href="{% url 'partners:getRegister' %}" class="text-blue-500">Register</a>
-                  </p>
-                  <div class="form-group mb-0">
-                    <button class="btn btn-primary btn-block w-100" type="submit" style="height: 50px;">Sign In</button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+					<!-- top-left logo (update the src path if your logo file differs) -->
+					<a href="/" aria-label="Pluto Booking"
+						style="
+							position: absolute; top: 24px; left: 24px; z-index: 1;
+							display: inline-flex; align-items: center; gap: .5rem;
+							padding: 8px 12px; border-radius: 12px;
+							background: rgba(255,255,255,.08);
+							border: 1px solid rgba(255,255,255,.2);
+							backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+						">
+						<img src="{% static 'images/logo-w.png' %}" alt="Pluto Booking" 
+								style="height: 40px; width: auto; display: block; filter: drop-shadow(0 1px 4px rgba(0,0,0,.4));" />
+					</a>
+				</div>
+			</div>
+			<div class="col-xl-5 p-0">
+				<div class="login-card login-dark">
+					<div>
+						<div>
+							<a class="logo text-start" href="#">Welcome Again at Pluto Booking</a>
+						</div>
+						<div class="login-main">
+							<form class="theme-form" method="POST">
+								{% csrf_token %}
+								{% if messages %}
+									{% for msg in messages %}
+										{% if 'error' in msg.tags %}
+											<div class="alert alert-danger">{{ msg }}</div>
+										{% elif 'success' in msg.tags %}
+											<div class="alert alert-success">{{ msg }}</div>
+										{% else %}
+											<div class="alert alert-info">{{ msg }}</div>
+										{% endif %}
+									{% endfor %}
+								{% endif %}
+								<h4>Log in to account</h4>
+								<p>by entering the user's email and password</p>
+								<div class="form-group">
+									<label class="col-form-label">Email Address</label>
+									{{ form.email }}
+								</div>
+								<div class="form-group">
+									<label class="col-form-label">Password</label>
+									<div class="form-input position-relative">{{ form.password }}</div>
+								</div>
+								<div class="form-group mb-0">
+									<div class="checkbox p-0">
+										<input id="checkbox1" type="checkbox">
+										<label class="text-muted" for="checkbox1">Remember password</label>
+									</div>
+									<a class="link" href="{% url 'partners:forgetPassword' %}">
+										Forgot password?
+									</a>
+									<button class="btn btn-primary btn-block w-100" type="submit" style="height: 50px;">
+										Sign In
+									</button>
+								</div>
+								<p class="mt-2 mb-3 text-center">
+									Don't have an account? 
+									<a href="{% url 'partners:getRegister' %}" class="text-blue-500">
+										Register
+									</a>
+								</p>
+							</form>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
 
-    <!-- now load toastr -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-    <!-- initialize and show messages -->
-    <script>
-      toastr.options = {
-        "positionClass": "toast-top-right",
-        "timeOut": "5000",
-      };
-      {% if messages %}
-        {% for msg in messages %}
-          toastr["{{ msg.tags }}"]("{{ msg }}");
-        {% endfor %}
-      {% endif %}
-    </script>
+	<!-- now load toastr -->
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+	<!-- initialize and show messages -->
+	<script>
+		toastr.options = {
+			"positionClass": "toast-top-right",
+			"timeOut": "5000",
+		};
+		{% if messages %}
+			{% for msg in messages %}
+				toastr["{{ msg.tags }}"]("{{ msg }}");
+			{% endfor %}
+		{% endif %}
+	</script>
 
-    <script src="{% static 'partners/js/jquery.min.js' %}"></script>
-    <script src="{% static 'partners/js/bootstrap/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'partners/js/icons/feather-icon/feather.min.js' %}"></script>
-    <script src="{% static 'partners/js/script.js' %}"></script>
-  </body>
+	<script src="{% static 'partners/js/jquery.min.js' %}"></script>
+	<script src="{% static 'partners/js/bootstrap/bootstrap.bundle.min.js' %}"></script>
+	<script src="{% static 'partners/js/icons/feather-icon/feather.min.js' %}"></script>
+	<script src="{% static 'partners/js/script.js' %}"></script>
+</body>
 </html>
