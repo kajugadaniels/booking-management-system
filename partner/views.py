@@ -133,3 +133,6 @@ def permission_denied_view(request, exception=None):
     Rendered whenever PermissionDenied is raised.
     """
     return render(request, 'partners/pages/403.html', status=403)
+
+def forgetPassword(request):
+    return render(request, 'partners/pages/auth/forget-password.html', context)
