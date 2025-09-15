@@ -298,3 +298,19 @@ def kpay_redirect(request):
     if statusid == "01":
         return redirect(f"{reverse('payment:payment_success')}?refid={resolved_ref}")
     return redirect(f"{reverse('payment:payment_failed')}?refid={resolved_ref}")
+
+
+
+# ===== Final simple pages =====
+
+def payment_success(request):
+    return render(request, "pages/payment/success.html", {"refid": request.GET.get("refid", "")})
+
+
+def payment_failed(request):
+    # 'error' is optional; templates can show a friendly hint if provided
+    return render(
+        request,
+        "pages/payment/failed.html",
+        {"refid": request.GET.get("refid", ""), "error": request.GET.get("error", "")},
+    )
