@@ -1,31 +1,12 @@
-# Python
 __pycache__/
 *.pyc
-*.pyo
-*.pyd
-*.log
-
-# Virtualenv
 venv/
-
-# Env files (kept on server)
 .env
 .env.*
-
-# Django artifacts
 staticfiles/
 media/
 tmp/
-
-# Git & CI config
 .git
-.gitignore
-.github/
-
-# IDE/editor
 .vscode/
 .idea/
-
-# Docker build context noise
-Dockerfile
-docker-compose*.yml
+# DO NOT ignore requirements/
