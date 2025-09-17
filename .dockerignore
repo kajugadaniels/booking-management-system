@@ -11,5 +11,4 @@ tmp/
 .git
 .vscode/
 .idea/
-/docker-compose*.yml
-# keep requirements/ in context
+# keep requirements/ in build context
