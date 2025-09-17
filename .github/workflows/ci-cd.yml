@@ -81,10 +81,37 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
-      - name: Prepare SSH key
+      - name: Prepare SSH key (supports base64 or raw)
+          # writes id_ci from SERVER_SSH_KEY_B64 (preferred) or SERVER_SSH_KEY (raw)
+        shell: bash
         run: |
-          echo "${{ secrets.SERVER_SSH_KEY_B64 }}" | base64 -d > id_ci
+          set -euo pipefail
+          rm -f id_ci
+
+          # 1) try to decode base64 secret (strip CR/LF just in case)
+          if [[ -n "${{ secrets.SERVER_SSH_KEY_B64 }}" ]]; then
+            echo "${{ secrets.SERVER_SSH_KEY_B64 }}" | tr -d '\r\n' | base64 -d > id_ci || true
+          fi
+
+          # 2) if nothing written, fall back to raw multi-line secret
+          if [[ ! -s id_ci && -n "${{ secrets.SERVER_SSH_KEY }}" ]]; then
+            cat > id_ci <<'KEY'
+            ${{ secrets.SERVER_SSH_KEY }}
+            KEY
+          fi
+
+          # 3) sanity checks
+          if [[ ! -s id_ci ]]; then
+            echo "ERROR: No SSH key provided. Set SERVER_SSH_KEY_B64 (base64) or SERVER_SSH_KEY (raw multi-line)."
+            exit 1
+          fi
+
           chmod 600 id_ci
+          if ! head -n1 id_ci | grep -q 'BEGIN OPENSSH PRIVATE KEY'; then
+            echo "ERROR: SSH key is not an OpenSSH private key. Check your secret(s)."
+            exit 1
+          fi
+          echo "Key file ready (size: $(wc -c < id_ci) bytes)."
 
       - name: Test SSH connectivity
         env:
@@ -92,6 +119,7 @@ jobs:
           USER: ${{ secrets.SERVER_USER }}
           PORT: ${{ secrets.SERVER_SSH_PORT }}
         run: |
+          set -e
           ssh -i id_ci -p "${PORT:-22}" -o StrictHostKeyChecking=no -o ConnectTimeout=10 "${USER}@${HOST}" "echo Connected as \$(whoami)"
 
       - name: Deploy via SSH
@@ -106,7 +134,7 @@ jobs:
           REPO_FULL:  ${{ github.repository }}
           GIT_SHA:    ${{ github.sha }}
         run: |
-          # Normalize to lowercase for GHCR tags
+          set -e
           OWNER_LC=$(echo "${REPO_OWNER}" | tr '[:upper:]' '[:lower:]')
           REPO_LC=$(echo "${REPO_FULL}" | cut -d'/' -f2 | tr '[:upper:]' '[:lower:]')
 
