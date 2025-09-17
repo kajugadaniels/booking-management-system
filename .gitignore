@@ -2,11 +2,3 @@ venv/
 staticfiles/
 .env
 db.sqlite3db.sqlite3
-
-# project-local SSH material (not committed)
-ops-ssh/
-*.pem
-*.key
-*.pub
-id_ed25519*
-id_rsa*
