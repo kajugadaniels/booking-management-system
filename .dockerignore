@@ -1,5 +1,7 @@
 __pycache__/
 *.pyc
+*.pyo
+*.log
 venv/
 .env
 .env.*
@@ -9,4 +11,5 @@ tmp/
 .git
 .vscode/
 .idea/
-# DO NOT ignore requirements/
+/docker-compose*.yml
+# keep requirements/ in context
