@@ -25,7 +25,8 @@ jobs:
       - name: Install deps
         run: |
           python -m pip install --upgrade pip
-          pip install --only-binary=:all: --prefer-binary -r requirements/base.txt -c requirements/constraints.txt
+          pip install --only-binary=:all: --prefer-binary \
+            -r requirements/base.txt -c requirements/constraints.txt
 
       - name: Django checks (no DB needed)
         env:
