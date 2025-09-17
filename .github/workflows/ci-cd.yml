@@ -38,6 +38,13 @@ jobs:
           python manage.py check --deploy --settings=pluto.settings_ci
           python -m compileall -q .
 
+      - name: Sanity-check requirements (no jsdom)
+        run: |
+          if grep -RniE '(^|\s)jsdom(\s|=|$)' requirements; then
+            echo "ERROR: 'jsdom' found in requirements; remove it (not a PyPI package)."
+            exit 1
+          fi
+
   build:
     name: Build & Push Image
     needs: ci
