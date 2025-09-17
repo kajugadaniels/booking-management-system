@@ -7,9 +7,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# System deps
+# System deps (+ curl for HEALTHCHECK)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential gcc libpq-dev netcat-openbsd \
+    build-essential gcc libpq-dev netcat-openbsd curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Dependencies first (better caching)
@@ -31,14 +31,7 @@ EXPOSE 8000
 
 # Simple healthcheck (hits /healthz)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD python - <<'PY' || exit 1
-import os, urllib.request
-u = os.getenv("HEALTHCHECK_URL", "http://127.0.0.1:8000/healthz")
-try:
-urllib.request.urlopen(u, timeout=3)
-except Exception:
-raise SystemExit(1)
-PY
+    CMD sh -c 'curl -fsS "${HEALTHCHECK_URL:-http://127.0.0.1:8000/healthz}" >/dev/null || exit 1'
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["gunicorn", "--workers", "4", "--threads", "2", "--timeout", "30", "--bind", "0.0.0.0:8000", "pluto.wsgi:application"]
