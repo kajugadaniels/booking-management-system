@@ -81,30 +81,19 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
-      - name: Write raw SSH key from secret
+      - name: Prepare SSH key (decode SERVER_SSH_KEY_B64)
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          # Write the raw, multi-line secret verbatim
-          cat > id_ci <<'KEY'
-            ${{ secrets.SERVER_SSH_KEY }}
-          KEY
-          # Normalize CRLF if pasted from Windows
-          sed -i 's/\r$//' id_ci
-
-          # Sanity checks
-          if ! head -n1 id_ci | grep -q 'BEGIN OPENSSH PRIVATE KEY'; then
-            echo "ERROR: SERVER_SSH_KEY does not look like an OpenSSH private key."
+          if [[ -z "${{ secrets.SERVER_SSH_KEY_B64 }}" ]]; then
+            echo "ERROR: Missing SERVER_SSH_KEY_B64 secret."
             exit 1
           fi
+          # Write private key from base64 (strip any accidental CR/LF)
+          echo "${{ secrets.SERVER_SSH_KEY_B64 }}" | tr -d '\r\n' | base64 -d > id_ci
+          sed -i 's/\r$//' id_ci
           chmod 600 id_ci
-          echo "SSH key file written (size: $(wc -c < id_ci) bytes)."
-
-      - name: Show fingerprint of key from secret
-        run: |
-          set -e
-          # Derive public key and print its fingerprint (this is the one GH uses)
+          # Prove it's a valid OpenSSH private key
           ssh-keygen -y -f id_ci > id_ci.pub
           echo "Public key derived from secret:"
           cat id_ci.pub
@@ -121,11 +110,12 @@ jobs:
           echo "Trying SSH -> ${USER}@${HOST}:${PORT:-22}"
           ssh -vvv \
             -i id_ci \
-            -p "${PORT:-22}" \
+            -o IdentitiesOnly=yes \
             -o PreferredAuthentications=publickey \
             -o PubkeyAuthentication=yes \
             -o StrictHostKeyChecking=no \
             -o ConnectTimeout=15 \
+            -p "${PORT:-22}" \
             "${USER}@${HOST}" "echo Connected as \$(whoami)"
 
       - name: Deploy via SSH
@@ -144,7 +134,7 @@ jobs:
           OWNER_LC=$(echo "${REPO_OWNER}" | tr '[:upper:]' '[:lower:]')
           REPO_LC=$(echo "${REPO_FULL}" | cut -d'/' -f2 | tr '[:upper:]' '[:lower:]')
 
-          ssh -i id_ci -p "${PORT:-22}" -o StrictHostKeyChecking=no "${USER}@${HOST}" bash -s <<EOF
+          ssh -i id_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -p "${PORT:-22}" "${USER}@${HOST}" bash -s <<EOF
             set -euo pipefail
             echo "Deploying on \$(hostname) as \$(whoami)"
             cd "${PROJECT_DIR}"
