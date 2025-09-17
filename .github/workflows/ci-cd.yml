@@ -28,7 +28,12 @@ jobs:
           pip install -r requirements.txt
 
       - name: Django checks (no DB needed)
+        env:
+          DJANGO_ENV: ci
+          DEBUG: "0"
+          FILE_UPLOAD_TEMP_DIR: ${{ github.workspace }}/tmp
         run: |
+          mkdir -p "$FILE_UPLOAD_TEMP_DIR"
           python manage.py check --deploy --settings=pluto.settings_ci
           python -m compileall -q .
 
