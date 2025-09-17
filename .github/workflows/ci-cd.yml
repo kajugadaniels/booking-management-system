@@ -2,7 +2,7 @@ name: CI/CD (Pluto)
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
 
 permissions:
   contents: read
@@ -22,7 +22,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install deps
+      - name: Sanity check requirements (no jsdom anywhere)
+        run: |
+          ! grep -RniE '(^|\s)jsdom(\s|=|$)' requirements || (echo "ERROR: 'jsdom' found in requirements. Remove it (it's a Node package, not PyPI)." && exit 1)
+
+      - name: Install deps (binary wheels only)
         run: |
           python -m pip install --upgrade pip
           pip install --only-binary=:all: --prefer-binary \
@@ -38,13 +42,6 @@ jobs:
           python manage.py check --deploy --settings=pluto.settings_ci
           python -m compileall -q .
 
-      - name: Sanity-check requirements (no jsdom)
-        run: |
-          if grep -RniE '(^|\s)jsdom(\s|=|$)' requirements; then
-            echo "ERROR: 'jsdom' found in requirements; remove it (not a PyPI package)."
-            exit 1
-          fi
-
   build:
     name: Build & Push Image
     needs: ci
@@ -55,14 +52,12 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # NEW: compute a lowercase repo for GHCR tags
       - name: Prepare image meta
         id: meta
         run: |
           echo "repo_lc=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
           echo "sha=${{ github.sha }}" >> $GITHUB_OUTPUT
 
-      # IMPORTANT: login as the repository owner, with the GITHUB_TOKEN
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
@@ -79,8 +74,6 @@ jobs:
           tags: |
             ghcr.io/${{ steps.meta.outputs.repo_lc }}:prod-${{ steps.meta.outputs.sha }}
             ghcr.io/${{ steps.meta.outputs.repo_lc }}:prod-latest
-          # (optional) turn off provenance if your org blocks attestations
-          # provenance: false
 
   deploy:
     name: Deploy to Server
@@ -101,12 +94,8 @@ jobs:
             export GHCR_OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
             export GHCR_REPO="$(echo '${{ github.repository }}' | cut -d'/' -f2 | tr '[:upper:]' '[:lower:]')"
             export GIT_SHA="${{ github.sha }}"
-
             cd ${{ secrets.PROJECT_DIR }}
-
-            # GHCR login for server pull (PAT)
             echo ${{ secrets.GHCR_TOKEN }} | docker login ghcr.io -u ${{ secrets.GHCR_USERNAME }} --password-stdin
-
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
             docker image prune -f
