@@ -1,5 +1,6 @@
-# Force stable prebuilt wheels for DB & imaging stacks
+# ensure binary wheels are used for heavy/runtime-critical deps
 psycopg2-binary==2.9.9
 mysqlclient==2.2.4
 Pillow==11.1.0
 reportlab==4.3.1
+rjsmin==1.2.1
