@@ -17,7 +17,6 @@ Faker==37.4.0
 gunicorn==23.0.0
 idna==3.10
 inflection==0.5.1
-rjsmin==1.2.1
 packaging==24.2
 pilkit==3.0
 pillow==11.1.0
