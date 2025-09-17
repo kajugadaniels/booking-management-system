@@ -1,0 +1,20 @@
+version: "3.9"
+
+services:
+  web:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}:prod-${GIT_SHA:-latest}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_ENV: production
+      DEBUG: "0"
+      ALLOWED_HOSTS: "plutobooking.com,www.plutobooking.com"
+      CSRF_TRUSTED_ORIGINS: "https://plutobooking.com,https://www.plutobooking.com"
+      HEALTHCHECK_URL: "http://127.0.0.1:8000/healthz"
+    volumes:
+      - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
+      - ./tmp:/app/tmp
+    ports:
+      - "127.0.0.1:8000:8000"
