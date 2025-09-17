@@ -238,14 +238,20 @@ PARTNER_JWT_EXPIRATION = 60 * 60 * 24  # 1 day
 # ---- Upload limits (tuned for Dropzone base64 fields) ----
 # Default is ~2.5MB which is far too small for multiple base64 images.
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", 104_857_600))  # 100 MB
-FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 10_485_760))   # 10 MB (files over this stream to disk)
-
-# If you post many fields (formsets + many base64 inputs), raise this a bit.
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 10_485_760))   # 10 MB
 DATA_UPLOAD_MAX_NUMBER_FIELDS = int(os.getenv("DATA_UPLOAD_MAX_NUMBER_FIELDS", 10_000))
 
 # Optional: place temp uploads in a known path (ensure it exists & writable)
-FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", os.path.join(BASE_DIR, "tmp"))
+_default_tmp = os.path.join(BASE_DIR, "tmp")
+FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", _default_tmp)
 os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
+
+# Try to create the configured directory; if not writable, fall back to BASE_DIR/tmp
+try:
+    os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
+except Exception:
+    FILE_UPLOAD_TEMP_DIR = _default_tmp
+    os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
 
 # --- KPay configuration ---
 KPAY_ENV = os.getenv("KPAY_ENV", "sandbox").lower()  # 'sandbox' or 'live'
