@@ -1,0 +1,14 @@
+version: "3.9"
+
+services:
+  ops:
+    build:
+      context: .
+      dockerfile: docker/ops.Dockerfile
+    container_name: pluto-ops
+    volumes:
+      - ./:/workspace
+      # mount project-local SSH dir (you will place keys here)
+      - ./ops-ssh:/home/dev/.ssh
+    working_dir: /workspace
+    tty: true
