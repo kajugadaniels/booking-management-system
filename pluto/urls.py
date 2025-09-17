@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.conf import settings
+from django.http import HttpResponse
 from django.urls import path, include
 from django.conf.urls.static import static
 
@@ -15,6 +16,7 @@ urlpatterns = [
     path('partner/auth/', include('partner.urls')),
     path('partner/car/', include('carPartner.urls')),
     path('partner/hotel/', include('hotelPartner.urls')),
+    path("healthz/", lambda r: HttpResponse("ok"), name="healthz"),
 ]
 
 # Serve static and media files manually if DEBUG is False
