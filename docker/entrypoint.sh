@@ -3,7 +3,6 @@ set -euo pipefail
 
 echo "Starting Pluto (DJANGO_ENV=${DJANGO_ENV:-development})"
 
-# Ensure runtime dirs exist
 mkdir -p /app/tmp /app/staticfiles /app/media
 
 wait_for_db () {
@@ -20,7 +19,6 @@ wait_for_db () {
     return 1
 }
 
-# Prod: Postgres / Dev: MySQL
 if [ "${DJANGO_ENV:-development}" = "production" ]; then
     if [ -n "${POSTGRES_HOST:-}" ] && [ -n "${POSTGRES_PORT:-}" ]; then
         wait_for_db "$POSTGRES_HOST" "$POSTGRES_PORT" "Postgres"
@@ -31,7 +29,6 @@ else
     fi
 fi
 
-# DB migrations & static
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 
