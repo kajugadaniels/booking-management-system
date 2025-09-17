@@ -86,13 +86,14 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          # Write the raw, multi-line secret verbatim (no extra spaces!)
+          # Write the raw, multi-line secret verbatim
           cat > id_ci <<'KEY'
-          ${{ secrets.SERVER_SSH_KEY }}
+            ${{ secrets.SERVER_SSH_KEY }}
           KEY
           # Normalize CRLF if pasted from Windows
           sed -i 's/\r$//' id_ci
-          # Validate
+
+          # Sanity checks
           if ! head -n1 id_ci | grep -q 'BEGIN OPENSSH PRIVATE KEY'; then
             echo "ERROR: SERVER_SSH_KEY does not look like an OpenSSH private key."
             exit 1
@@ -100,14 +101,31 @@ jobs:
           chmod 600 id_ci
           echo "SSH key file written (size: $(wc -c < id_ci) bytes)."
 
-      - name: Test SSH connectivity
+      - name: Show fingerprint of key from secret
+        run: |
+          set -e
+          # Derive public key and print its fingerprint (this is the one GH uses)
+          ssh-keygen -y -f id_ci > id_ci.pub
+          echo "Public key derived from secret:"
+          cat id_ci.pub
+          echo "Fingerprint of that public key:"
+          ssh-keygen -lf id_ci.pub
+
+      - name: Test SSH connectivity (verbose)
         env:
           HOST: ${{ secrets.SERVER_HOST }}
           USER: ${{ secrets.SERVER_USER }}
           PORT: ${{ secrets.SERVER_SSH_PORT }}
         run: |
           set -e
-          ssh -i id_ci -p "${PORT:-22}" -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
+          echo "Trying SSH -> ${USER}@${HOST}:${PORT:-22}"
+          ssh -vvv \
+            -i id_ci \
+            -p "${PORT:-22}" \
+            -o PreferredAuthentications=publickey \
+            -o PubkeyAuthentication=yes \
+            -o StrictHostKeyChecking=no \
+            -o ConnectTimeout=15 \
             "${USER}@${HOST}" "echo Connected as \$(whoami)"
 
       - name: Deploy via SSH
@@ -129,16 +147,10 @@ jobs:
           ssh -i id_ci -p "${PORT:-22}" -o StrictHostKeyChecking=no "${USER}@${HOST}" bash -s <<EOF
             set -euo pipefail
             echo "Deploying on \$(hostname) as \$(whoami)"
-
             cd "${PROJECT_DIR}"
-
-            # Login to GHCR with the token provided from the runner (expanded here)
             echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
-
-            # Pull and restart using compose (compose file must reference ghcr.io/${OWNER_LC}/${REPO_LC}:prod-latest or similar)
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
             docker image prune -f
-
             echo "Deploy complete."
           EOF
