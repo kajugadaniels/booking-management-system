@@ -47,11 +47,19 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # NEW: compute a lowercase repo for GHCR tags
+      - name: Prepare image meta
+        id: meta
+        run: |
+          echo "repo_lc=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
+          echo "sha=${{ github.sha }}" >> $GITHUB_OUTPUT
+
+      # IMPORTANT: login as the repository owner, with the GITHUB_TOKEN
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
+          username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build & Push
@@ -61,8 +69,10 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
-            ${{ env.IMAGE_NAME }}:prod-${{ github.sha }}
-            ${{ env.IMAGE_NAME }}:prod-latest
+            ghcr.io/${{ steps.meta.outputs.repo_lc }}:prod-${{ steps.meta.outputs.sha }}
+            ghcr.io/${{ steps.meta.outputs.repo_lc }}:prod-latest
+          # (optional) turn off provenance if your org blocks attestations
+          # provenance: false
 
   deploy:
     name: Deploy to Server
