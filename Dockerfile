@@ -7,14 +7,24 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# System deps (+ curl for HEALTHCHECK)
+# System deps:
+# - default-libmysqlclient-dev + pkg-config -> builds `mysqlclient`
+# - libpq-dev -> builds `psycopg2`
+# - image libs -> builds Pillow cleanly
+# - curl -> HEALTHCHECK
+# - netcat-openbsd -> DB wait in entrypoint
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential gcc libpq-dev netcat-openbsd curl \
+    build-essential gcc pkg-config \
+    default-libmysqlclient-dev \
+    libpq-dev \
+    libjpeg62-turbo-dev zlib1g-dev libwebp-dev libfreetype6-dev liblcms2-dev libopenjp2-7-dev \
+    netcat-openbsd curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Dependencies first (better caching)
 COPY requirements.txt /app/requirements.txt
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --upgrade pip setuptools wheel \
+    && pip install -r requirements.txt
 
 # App code
 COPY . /app
