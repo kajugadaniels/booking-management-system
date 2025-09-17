@@ -2,7 +2,7 @@ name: CI/CD (Pluto)
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
 
 permissions:
   contents: read
@@ -81,37 +81,24 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
-      - name: Prepare SSH key (supports base64 or raw)
-          # writes id_ci from SERVER_SSH_KEY_B64 (preferred) or SERVER_SSH_KEY (raw)
+      - name: Write raw SSH key from secret
         shell: bash
         run: |
           set -euo pipefail
-          rm -f id_ci
-
-          # 1) try to decode base64 secret (strip CR/LF just in case)
-          if [[ -n "${{ secrets.SERVER_SSH_KEY_B64 }}" ]]; then
-            echo "${{ secrets.SERVER_SSH_KEY_B64 }}" | tr -d '\r\n' | base64 -d > id_ci || true
-          fi
-
-          # 2) if nothing written, fall back to raw multi-line secret
-          if [[ ! -s id_ci && -n "${{ secrets.SERVER_SSH_KEY }}" ]]; then
-            cat > id_ci <<'KEY'
-            ${{ secrets.SERVER_SSH_KEY }}
-            KEY
-          fi
-
-          # 3) sanity checks
-          if [[ ! -s id_ci ]]; then
-            echo "ERROR: No SSH key provided. Set SERVER_SSH_KEY_B64 (base64) or SERVER_SSH_KEY (raw multi-line)."
-            exit 1
-          fi
-
-          chmod 600 id_ci
+          umask 077
+          # Write the raw, multi-line secret verbatim (no extra spaces!)
+          cat > id_ci <<'KEY'
+          ${{ secrets.SERVER_SSH_KEY }}
+          KEY
+          # Normalize CRLF if pasted from Windows
+          sed -i 's/\r$//' id_ci
+          # Validate
           if ! head -n1 id_ci | grep -q 'BEGIN OPENSSH PRIVATE KEY'; then
-            echo "ERROR: SSH key is not an OpenSSH private key. Check your secret(s)."
+            echo "ERROR: SERVER_SSH_KEY does not look like an OpenSSH private key."
             exit 1
           fi
-          echo "Key file ready (size: $(wc -c < id_ci) bytes)."
+          chmod 600 id_ci
+          echo "SSH key file written (size: $(wc -c < id_ci) bytes)."
 
       - name: Test SSH connectivity
         env:
@@ -120,7 +107,8 @@ jobs:
           PORT: ${{ secrets.SERVER_SSH_PORT }}
         run: |
           set -e
-          ssh -i id_ci -p "${PORT:-22}" -o StrictHostKeyChecking=no -o ConnectTimeout=10 "${USER}@${HOST}" "echo Connected as \$(whoami)"
+          ssh -i id_ci -p "${PORT:-22}" -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
+            "${USER}@${HOST}" "echo Connected as \$(whoami)"
 
       - name: Deploy via SSH
         env:
@@ -138,20 +126,19 @@ jobs:
           OWNER_LC=$(echo "${REPO_OWNER}" | tr '[:upper:]' '[:lower:]')
           REPO_LC=$(echo "${REPO_FULL}" | cut -d'/' -f2 | tr '[:upper:]' '[:lower:]')
 
-          ssh -i id_ci -p "${PORT:-22}" -o StrictHostKeyChecking=no "${USER}@${HOST}" bash -s <<'EOF'
+          ssh -i id_ci -p "${PORT:-22}" -o StrictHostKeyChecking=no "${USER}@${HOST}" bash -s <<EOF
             set -euo pipefail
             echo "Deploying on \$(hostname) as \$(whoami)"
 
             cd "${PROJECT_DIR}"
 
+            # Login to GHCR with the token provided from the runner (expanded here)
             echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
 
-            export GHCR_OWNER="$(echo "${OWNER_LC}")"
-            export GHCR_REPO="$(echo "${REPO_LC}")"
-            export GIT_SHA="${GIT_SHA}"
-
+            # Pull and restart using compose (compose file must reference ghcr.io/${OWNER_LC}/${REPO_LC}:prod-latest or similar)
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
             docker image prune -f
+
             echo "Deploy complete."
-          EOF
+EOF
