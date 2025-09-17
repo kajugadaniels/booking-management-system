@@ -7,17 +7,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Runtime libs only (no compilers):
-# - libpq5 for psycopg2-binary
-# - image libs for Pillow/reportlab
-# - curl for healthcheck, nc for entrypoint wait
+# Runtime libs (no compilers). These are needed by wheels at runtime.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     libjpeg62-turbo zlib1g libwebp7 libfreetype6 liblcms2-2 libopenjp2-7 \
     netcat-openbsd curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install prod dependencies (force binary wheels via constraints)
+# Install prod dependencies (force wheels, never build from source)
 COPY requirements/ /app/requirements/
 RUN python -m pip install --upgrade pip setuptools wheel \
     && pip install --only-binary=:all: --prefer-binary \
@@ -37,7 +34,7 @@ RUN chmod +x /entrypoint.sh
 
 EXPOSE 8000
 
-# Simple healthcheck
+# Healthcheck
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD sh -c 'curl -fsS "${HEALTHCHECK_URL:-http://127.0.0.1:8000/healthz}" >/dev/null || exit 1'
 
