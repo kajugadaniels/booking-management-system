@@ -1,5 +1,5 @@
-# ---- Runtime image ----
-FROM python:3.12-slim
+# ---- Runtime image (non-slim for better wheel compatibility) ----
+FROM python:3.12-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -7,21 +7,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# System deps:
-# - libpq-dev optional when using psycopg2-binary, but harmless
-# - image libs help Pillow if it falls back to source
-# - curl for HEALTHCHECK, netcat for entrypoint wait
+# Runtime libs only (no compilers)
+# - libpq5: psycopg2-binary runtime
+# - image libs: Pillow/reportlab runtime codecs
+# - curl: HEALTHCHECK, nc: entrypoint wait
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential gcc pkg-config \
-    libpq-dev \
-    libjpeg62-turbo-dev zlib1g-dev libwebp-dev libfreetype6-dev liblcms2-dev libopenjp2-7-dev \
+    libpq5 \
+    libjpeg62-turbo zlib1g libwebp7 libfreetype6 liblcms2-2 libopenjp2-7 \
     netcat-openbsd curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Dependencies first (better caching)
+# Install prod dependencies (force wheels; never build from source)
 COPY requirements/ /app/requirements/
-RUN pip install --upgrade pip setuptools wheel \
-    && pip install -r /app/requirements/prod.txt
+RUN python -m pip install --upgrade pip setuptools wheel \
+    && pip install --only-binary=:all: --prefer-binary \
+    -r /app/requirements/prod.txt \
+    -c /app/requirements/constraints.txt
 
 # App code
 COPY . /app
