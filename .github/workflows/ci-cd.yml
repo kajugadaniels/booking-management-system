@@ -90,22 +90,15 @@ jobs:
           script_stop: true
           script: |
             set -e
-            export GHCR_OWNER="${{ github.repository_owner }}"
-            export GHCR_REPO="$(echo "${{ github.repository }}" | cut -d'/' -f2)"
+            export GHCR_OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+            export GHCR_REPO="$(echo '${{ github.repository }}' | cut -d'/' -f2 | tr '[:upper:]' '[:lower:]')"
             export GIT_SHA="${{ github.sha }}"
 
-            cd ${{ secrets.PROJECT_DIR }}   # e.g. /var/www/pluto
+            cd ${{ secrets.PROJECT_DIR }}
 
-            # Login to GHCR using a PAT or GITHUB_TOKEN mirrored as a secret
+            # GHCR login for server pull (PAT)
             echo ${{ secrets.GHCR_TOKEN }} | docker login ghcr.io -u ${{ secrets.GHCR_USERNAME }} --password-stdin
-
-            # Pull & run with the specific SHA tag
-            export GHCR_OWNER="${{ github.repository_owner }}"
-            export GHCR_REPO="$(echo "${{ github.repository }}" | cut -d'/' -f2)"
-            export GIT_SHA="${{ github.sha }}"
 
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
-
-            # Optional cleanup
             docker image prune -f
