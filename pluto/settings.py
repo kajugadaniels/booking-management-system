@@ -14,14 +14,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-5_i%@9rq^#@p8)2#qx0#401ofqe=(6h5&uzf57@zo92uyv%@d_'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DJANGO_ENV = os.getenv("DJANGO_ENV", "development").lower()
-DEBUG = os.getenv("DEBUG", "1" if DJANGO_ENV != "production" else "0") == "1"
+DEBUG = True
 
-_allowed = os.getenv("ALLOWED_HOSTS")
-ALLOWED_HOSTS = [h.strip() for h in _allowed.split(",")] if _allowed else ["*"]
+ALLOWED_HOSTS = ['*']
 
-_csrf = os.getenv("CSRF_TRUSTED_ORIGINS", "")
-CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf.split(",")] if _csrf else []
 
 # Application definition
 
@@ -86,45 +82,27 @@ WSGI_APPLICATION = 'pluto.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
-# if DJANGO_ENV == "production":
-#     DATABASES = {
-#         "default": {
-#             "ENGINE": "django.db.backends.postgresql",
-#             "NAME": os.getenv("POSTGRES_DB", ""),
-#             "USER": os.getenv("POSTGRES_USER", ""),
-#             "PASSWORD": os.getenv("POSTGRES_PASSWORD", ""),
-#             "HOST": os.getenv("POSTGRES_HOST", ""),
-#             "PORT": os.getenv("POSTGRES_PORT", ""),
-#         }
-#     }
-# else:
-#     DATABASES = {
-#         "default": {
-#             "ENGINE": "django.db.backends.mysql",
-#             "NAME": os.getenv("MYSQL_DB", "pluto"),
-#             "USER": os.getenv("MYSQL_USER", "root"),
-#             "PASSWORD": os.getenv("MYSQL_PASSWORD", ""),
-#             "HOST": os.getenv("MYSQL_HOST", "127.0.0.1"),
-#             "PORT": os.getenv("MYSQL_PORT", "3306"),
-#             "OPTIONS": {
-#                 "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
-#             },
-#         }
-#     }
-
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": os.getenv("MYSQL_DB", "pluto"),
-        "USER": os.getenv("MYSQL_USER", "root"),
-        "PASSWORD": os.getenv("MYSQL_PASSWORD", ""),
-        "HOST": os.getenv("MYSQL_HOST", "127.0.0.1"),
-        "PORT": os.getenv("MYSQL_PORT", "3306"),
-        "OPTIONS": {
-            "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
-        },
+DATABASES =  {
+    'default': {
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': os.getenv("MYSQL_DB"),
+        'USER': os.getenv("MYSQL_USER"),
+        'PASSWORD': os.getenv("MYSQL_PASSWORD"),
+        'HOST': os.getenv("MYSQL_HOST"),
+        'PORT': os.getenv("MYSQL_PORT"),
     }
 }
+
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': os.getenv("POSTGRES_DB", ""),
+#         'USER': os.getenv("POSTGRES_USER", ""),
+#         'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
+#         'HOST': os.getenv("POSTGRES_HOST", ""),
+#         'PORT': os.getenv("POSTGRES_PORT", ""),
+#     }
+# }
 
 
 # Password validation
@@ -252,20 +230,14 @@ PARTNER_JWT_EXPIRATION = 60 * 60 * 24  # 1 day
 # ---- Upload limits (tuned for Dropzone base64 fields) ----
 # Default is ~2.5MB which is far too small for multiple base64 images.
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", 104_857_600))  # 100 MB
-FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 10_485_760))   # 10 MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 10_485_760))   # 10 MB (files over this stream to disk)
+
+# If you post many fields (formsets + many base64 inputs), raise this a bit.
 DATA_UPLOAD_MAX_NUMBER_FIELDS = int(os.getenv("DATA_UPLOAD_MAX_NUMBER_FIELDS", 10_000))
 
 # Optional: place temp uploads in a known path (ensure it exists & writable)
-_default_tmp = os.path.join(BASE_DIR, "tmp")
-FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", _default_tmp)
+FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", os.path.join(BASE_DIR, "tmp"))
 os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
-
-# Try to create the configured directory; if not writable, fall back to BASE_DIR/tmp
-try:
-    os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
-except Exception:
-    FILE_UPLOAD_TEMP_DIR = _default_tmp
-    os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
 
 # --- KPay configuration ---
 KPAY_ENV = os.getenv("KPAY_ENV", "sandbox").lower()  # 'sandbox' or 'live'
