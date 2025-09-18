@@ -103,7 +103,7 @@ jobs:
             cd "${{ secrets.PROJECT_DIR }}"
             mkdir -p staticfiles media tmp
 
-            # Recreate docker-compose.prod.yml without indentation (avoid YAML parse errors)
+            # Recreate docker-compose.prod.yml (left-aligned heredoc; long port syntax)
             cat > docker-compose.prod.yml <<'YML'
             version: "3.9"
             services:
@@ -116,12 +116,22 @@ jobs:
                   DJANGO_ENV: "production"
                   DEBUG: "0"
                 ports:
-                  - "127.0.0.1:18000:8000"
+                  - target: 8000
+                    published: 18000
+                    protocol: tcp
+                    host_ip: 127.0.0.1
                 volumes:
                   - ./media:/app/media
                   - ./staticfiles:/app/staticfiles
                   - ./tmp:/app/tmp
             YML
+
+            # Normalize line endings & ensure no tabs (tabs are illegal in YAML indents)
+            sed -i 's/\r$//' docker-compose.prod.yml
+            if grep -P '\t' docker-compose.prod.yml >/dev/null; then
+              echo "Error: Tabs found in docker-compose.prod.yml (YAML requires spaces)."
+              exit 1
+            fi
 
             # Validate YAML before doing anything else
             docker compose -f docker-compose.prod.yml config
