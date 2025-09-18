@@ -77,6 +77,8 @@ jobs:
     needs: build-and-push
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Check deploy inputs
         shell: bash
         run: |
@@ -88,7 +90,32 @@ jobs:
           test -n "${{ secrets.GHCR_USERNAME }}" || (echo "GHCR_USERNAME missing" && exit 1)
           test -n "${{ secrets.GHCR_TOKEN }}" || (echo "GHCR_TOKEN missing" && exit 1)
 
-      - name: SSH – create compose file, validate, pull image & restart
+      - name: SSH – ensure target dir exists
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host:     ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          port:     ${{ secrets.SERVER_SSH_PORT }}
+          key:      ${{ secrets.SERVER_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -Eeuo pipefail
+            mkdir -p "${{ secrets.PROJECT_DIR }}"
+            mkdir -p "${{ secrets.PROJECT_DIR }}/staticfiles" "${{ secrets.PROJECT_DIR }}/media" "${{ secrets.PROJECT_DIR }}/tmp"
+
+      - name: SCP – upload docker-compose.prod.yml exactly as-is
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host:     ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          port:     ${{ secrets.SERVER_SSH_PORT }}
+          key:      ${{ secrets.SERVER_SSH_KEY }}
+          source: "docker-compose.prod.yml"
+          target: "${{ secrets.PROJECT_DIR }}/"
+          overwrite: true
+          strip_components: 0
+
+      - name: SSH – normalize, validate, pull image & restart
         uses: appleboy/ssh-action@v1.2.0
         with:
           host:     ${{ secrets.SERVER_HOST }}
@@ -101,37 +128,10 @@ jobs:
             set -x
 
             cd "${{ secrets.PROJECT_DIR }}"
-            mkdir -p staticfiles media tmp
 
-            # Recreate docker-compose.prod.yml (left-aligned heredoc; long port syntax)
-            cat > docker-compose.prod.yml <<'YML'
-            version: "3.9"
-            services:
-              web:
-                image: ghcr.io/nexcoderw/pluto:prod
-                restart: always
-                env_file:
-                  - .env
-                environment:
-                  DJANGO_ENV: "production"
-                  DEBUG: "0"
-                ports:
-                  - target: 8000
-                    published: 18000
-                    protocol: tcp
-                    host_ip: 127.0.0.1
-                volumes:
-                  - ./media:/app/media
-                  - ./staticfiles:/app/staticfiles
-                  - ./tmp:/app/tmp
-            YML
-
-            # Normalize line endings & ensure no tabs (tabs are illegal in YAML indents)
+            # Normalize line endings and tabs (defensive)
             sed -i 's/\r$//' docker-compose.prod.yml
-            if grep -P '\t' docker-compose.prod.yml >/dev/null; then
-              echo "Error: Tabs found in docker-compose.prod.yml (YAML requires spaces)."
-              exit 1
-            fi
+            expand -t 2 docker-compose.prod.yml > .compose.tmp && mv .compose.tmp docker-compose.prod.yml
 
             # Validate YAML before doing anything else
             docker compose -f docker-compose.prod.yml config
