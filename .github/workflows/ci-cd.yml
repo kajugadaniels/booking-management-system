@@ -88,23 +88,24 @@ jobs:
           test -n "${{ secrets.GHCR_USERNAME }}" || (echo "GHCR_USERNAME missing" && exit 1)
           test -n "${{ secrets.GHCR_TOKEN }}" || (echo "GHCR_TOKEN missing" && exit 1)
 
-      - name: SSH – create compose file, pull image & restart
+      - name: SSH – create compose file, validate, pull image & restart
         uses: appleboy/ssh-action@v1.2.0
         with:
           host:     ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}     # should be 'deploy'
+          username: ${{ secrets.SERVER_USER }}
           port:     ${{ secrets.SERVER_SSH_PORT }}
-          key:      ${{ secrets.SERVER_SSH_KEY }}  # raw OpenSSH private key (multi-line)
+          key:      ${{ secrets.SERVER_SSH_KEY }}
           script_stop: true
           script: |
-            set -euo pipefail
+            set -Eeuo pipefail
             set -x
 
             cd "${{ secrets.PROJECT_DIR }}"
             mkdir -p staticfiles media tmp
 
-            # (Re)write docker-compose.prod.yml every deploy (idempotent)
+            # Recreate docker-compose.prod.yml without indentation (avoid YAML parse errors)
             cat > docker-compose.prod.yml <<'YML'
+            version: "3.9"
             services:
               web:
                 image: ghcr.io/nexcoderw/pluto:prod
@@ -112,10 +113,9 @@ jobs:
                 env_file:
                   - .env
                 environment:
-                  DJANGO_ENV: production
+                  DJANGO_ENV: "production"
                   DEBUG: "0"
                 ports:
-                  # bind only to localhost; host Nginx should proxy to this
                   - "127.0.0.1:18000:8000"
                 volumes:
                   - ./media:/app/media
@@ -123,12 +123,15 @@ jobs:
                   - ./tmp:/app/tmp
             YML
 
-            # Login to GHCR and pull the latest prod image
+            # Validate YAML before doing anything else
+            docker compose -f docker-compose.prod.yml config
+
+            # Login to GHCR and update container
             echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
 
-            # optional: clean dangling layers
+            # Optional cleanup
             docker image prune -f
 
             set +x
