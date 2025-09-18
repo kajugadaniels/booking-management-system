@@ -9,12 +9,14 @@ services:
     environment:
       DJANGO_ENV: "production"
       DEBUG: "0"
-      # Optional (can also be in .env on the server)
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-plutobooking.com,www.plutobooking.com}
       CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-https://plutobooking.com,https://www.plutobooking.com}
       HEALTHCHECK_URL: ${HEALTHCHECK_URL:-http://127.0.0.1:8000/healthz}
     ports:
-      - "127.0.0.1:8000:8000"
+      - target: 8000
+        published: 18000
+        protocol: tcp
+        host_ip: 127.0.0.1
     volumes:
       - ./media:/app/media
       - ./staticfiles:/app/staticfiles
