@@ -247,8 +247,8 @@ FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", os.path.join(BASE_DIR, 
 os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
 
 # --- KPay configuration ---
-KPAY_ENV = os.getenv("KPAY_ENV", "sandbox").lower()  # 'sandbox' or 'live'
-KPAY_BASE_URL = "https://pay.esicia.com/" if KPAY_ENV == "sandbox" else "https://pay.esicia.rw/"
+KPAY_ENV = os.getenv("KPAY_ENV", "https://pay.esicia.com").lower()  # 'sandbox' or 'live'
+KPAY_BASE_URL = "https://pay.esicia.com" if KPAY_ENV == "sandbox" else "https://pay.esicia.rw"
 
 KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
 KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
