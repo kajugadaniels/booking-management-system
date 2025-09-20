@@ -243,8 +243,8 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 10_48
 DATA_UPLOAD_MAX_NUMBER_FIELDS = int(os.getenv("DATA_UPLOAD_MAX_NUMBER_FIELDS", 10_000))
 
 # Optional: place temp uploads in a known path (ensure it exists & writable)
-FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", os.path.join(BASE_DIR, "tmp"))
-os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
+# FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", os.path.join(BASE_DIR, "tmp"))
+# os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
 
 # --- KPay configuration ---
 KPAY_ENV = os.getenv("KPAY_ENV", "https://pay.esicia.com").lower()  # 'sandbox' or 'live'
