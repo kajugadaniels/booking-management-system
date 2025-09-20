@@ -253,6 +253,7 @@ KPAY_BASE_URL = "https://pay.esicia.com" if KPAY_ENV == "https://pay.esicia.com"
 KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
 KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
 KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")
+KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")
 
 # Your public endpoints (update to your real domain)
 KPAY_RETURL = os.getenv("KPAY_RETURL", "https://plutobooking.com/payment/kpay/webhook/")
