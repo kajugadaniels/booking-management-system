@@ -10,7 +10,14 @@ from django.urls import reverse
 SESSION = requests.Session()
 SESSION.auth = (settings.KPAY_USERNAME, settings.KPAY_PASSWORD)
 SESSION.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
+logger = logging.getLogger(__name__)
 HTTP_TIMEOUT = 20
+
+def _session() -> requests.Session:
+    s = requests.Session()
+    s.auth = (settings.KPAY_USERNAME, settings.KPAY_PASSWORD)
+    s.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
+    return s
 
 def _full_url(path: str = "/") -> str:
     return urljoin(settings.KPAY_BASE_URL.rstrip("/") + "/", path.lstrip("/"))
@@ -98,12 +105,16 @@ def create_kpay_payment(
         payload["logourl"] = logo
 
     try:
-        res = SESSION.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
+        s = _session()
+        # Light sanity log (no secrets)
+        logger.info("KPay POST %s ref=%s method=%s retailer=%s user=%s",
+                    _full_url("/"), refid, pmethod, settings.KPAY_RETAILER_ID, settings.KPAY_USERNAME)
+        res = s.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
         data = res.json()
-        logging.info("KPay create response (%s): %s", res.status_code, data)
+        logger.info("KPay create response (%s): %s", res.status_code, data)
         return res.status_code, data
     except Exception as e:
-        logging.exception("KPay create error: %s", e)
+        logger.exception("KPay create error: %s", e)
         return 500, {"error": "network_error", "message": str(e)}
 
 def check_kpay_status(*, tid: Optional[str] = None, refid: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
@@ -113,10 +124,11 @@ def check_kpay_status(*, tid: Optional[str] = None, refid: Optional[str] = None)
     if refid:
         payload["refid"] = refid
     try:
-        res = SESSION.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
+        s = _session()
+        res = s.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
         data = res.json()
-        logging.info("KPay status response (%s): %s", res.status_code, data)
+        logger.info("KPay status response (%s): %s", res.status_code, data)
         return res.status_code, data
     except Exception as e:
-        logging.exception("KPay checkstatus error: %s", e)
+        logger.exception("KPay checkstatus error: %s", e)
         return 500, {"error": "network_error", "message": str(e)}
