@@ -247,8 +247,8 @@ DATA_UPLOAD_MAX_NUMBER_FIELDS = int(os.getenv("DATA_UPLOAD_MAX_NUMBER_FIELDS", 1
 # os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
 
 # --- KPay configuration ---
-KPAY_ENV = os.getenv("KPAY_ENV", "https://pay.esicia.com").lower()  # 'sandbox' or 'live'
-KPAY_BASE_URL = "https://pay.esicia.com" if KPAY_ENV == "sandbox" else "https://pay.esicia.rw"
+KPAY_ENV = os.getenv("KPAY_ENV", "https://pay.esicia.com").lower()
+KPAY_BASE_URL = "https://pay.esicia.com" if KPAY_ENV == "https://pay.esicia.com" else "https://pay.esicia.com"
 
 KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
 KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
