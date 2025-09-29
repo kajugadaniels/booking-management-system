@@ -14,6 +14,19 @@ def _session() -> requests.Session:
     s = requests.Session()
     s.auth = (settings.KPAY_USERNAME, settings.KPAY_PASSWORD)
     s.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
+    # Optional proxy support
+    proxies: Dict[str, str] = {}
+    if getattr(settings, "KPAY_HTTP_PROXY", ""):
+        proxies["http"] = settings.KPAY_HTTP_PROXY
+    if getattr(settings, "KPAY_HTTPS_PROXY", ""):
+        proxies["https"] = settings.KPAY_HTTPS_PROXY
+    if proxies:
+        s.proxies.update(proxies)
+    if getattr(settings, "KPAY_NO_PROXY", ""):
+        # requests respects env NO_PROXY; we can set it if provided
+        import os as _os
+        _os.environ["NO_PROXY"] = settings.KPAY_NO_PROXY
+        _os.environ["no_proxy"] = settings.KPAY_NO_PROXY
     return s
 
 def _full_url(path: str = "/") -> str:
@@ -104,11 +117,12 @@ def create_kpay_payment(
 
     try:
         s = _session()
+        api_root = _full_url("/")
         logger.info(
             "KPay POST %s ref=%s method=%s retailer=%s user=%s",
-            _full_url("/"), refid, pmethod, settings.KPAY_RETAILER_ID, settings.KPAY_USERNAME
+            api_root, refid, pmethod, settings.KPAY_RETAILER_ID, settings.KPAY_USERNAME
         )
-        res = s.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
+        res = s.post(api_root, json=payload, timeout=HTTP_TIMEOUT)
         data = res.json()
         logger.info("KPay create response (%s): %s", res.status_code, data)
         return res.status_code, data
@@ -124,7 +138,8 @@ def check_kpay_status(*, tid: Optional[str] = None, refid: Optional[str] = None)
         payload["refid"] = refid
     try:
         s = _session()
-        res = s.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
+        api_root = _full_url("/")
+        res = s.post(api_root, json=payload, timeout=HTTP_TIMEOUT)
         data = res.json()
         logger.info("KPay status response (%s): %s", res.status_code, data)
         return res.status_code, data
