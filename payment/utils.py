@@ -7,11 +7,8 @@ import requests
 from django.conf import settings
 from django.urls import reverse
 
-SESSION = requests.Session()
-SESSION.auth = (settings.KPAY_USERNAME, settings.KPAY_PASSWORD)
-SESSION.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
 logger = logging.getLogger(__name__)
-HTTP_TIMEOUT = 20
+HTTP_TIMEOUT = int(getattr(settings, "KPAY_READ_TIMEOUT", 20))
 
 def _session() -> requests.Session:
     s = requests.Session()
@@ -20,7 +17,8 @@ def _session() -> requests.Session:
     return s
 
 def _full_url(path: str = "/") -> str:
-    return urljoin(settings.KPAY_BASE_URL.rstrip("/") + "/", path.lstrip("/"))
+    base = settings.KPAY_BASE_URL.rstrip("/") + "/"
+    return urljoin(base, path.lstrip("/"))
 
 def _abs_url(request, url_name: str) -> str:
     rel = reverse(url_name)
@@ -106,9 +104,10 @@ def create_kpay_payment(
 
     try:
         s = _session()
-        # Light sanity log (no secrets)
-        logger.info("KPay POST %s ref=%s method=%s retailer=%s user=%s",
-                    _full_url("/"), refid, pmethod, settings.KPAY_RETAILER_ID, settings.KPAY_USERNAME)
+        logger.info(
+            "KPay POST %s ref=%s method=%s retailer=%s user=%s",
+            _full_url("/"), refid, pmethod, settings.KPAY_RETAILER_ID, settings.KPAY_USERNAME
+        )
         res = s.post(_full_url("/"), data=json.dumps(payload), timeout=HTTP_TIMEOUT)
         data = res.json()
         logger.info("KPay create response (%s): %s", res.status_code, data)
