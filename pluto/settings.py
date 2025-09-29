@@ -90,28 +90,39 @@ TEMPLATES = [
 WSGI_APPLICATION = "pluto.wsgi.application"
 
 # --- Database ---
-if env_default("DJANGO_DB", "").lower() == "mysql":
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.mysql",
-            "NAME": env_default("MYSQL_DB"),
-            "USER": env_default("MYSQL_USER"),
-            "PASSWORD": env_default("MYSQL_PASSWORD"),
-            "HOST": env_default("MYSQL_HOST", "127.0.0.1"),
-            "PORT": env_default("MYSQL_PORT", "3306"),
-        }
+# if env_default("DJANGO_DB", "").lower() == "mysql":
+#     DATABASES = {
+#         "default": {
+#             "ENGINE": "django.db.backends.mysql",
+#             "NAME": env_default("MYSQL_DB"),
+#             "USER": env_default("MYSQL_USER"),
+#             "PASSWORD": env_default("MYSQL_PASSWORD"),
+#             "HOST": env_default("MYSQL_HOST", "127.0.0.1"),
+#             "PORT": env_default("MYSQL_PORT", "3306"),
+#         }
+#     }
+# else:
+#     DATABASES = {
+#         "default": {
+#             "ENGINE": "django.db.backends.postgresql",
+#             "NAME": env_default("POSTGRES_DB"),
+#             "USER": env_default("POSTGRES_USER"),
+#             "PASSWORD": env_default("POSTGRES_PASSWORD"),
+#             "HOST": env_default("POSTGRES_HOST", "127.0.0.1"),
+#             "PORT": env_default("POSTGRES_PORT", "5432"),
+#         }
+#     }
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": env_default("POSTGRES_DB"),
+        "USER": env_default("POSTGRES_USER"),
+        "PASSWORD": env_default("POSTGRES_PASSWORD"),
+        "HOST": env_default("POSTGRES_HOST", "127.0.0.1"),
+        "PORT": env_default("POSTGRES_PORT", "5432"),
     }
-else:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.mysql",
-            "NAME": env_default("MYSQL_DB"),
-            "USER": env_default("MYSQL_USER"),
-            "PASSWORD": env_default("MYSQL_PASSWORD"),
-            "HOST": env_default("MYSQL_HOST", "127.0.0.1"),
-            "PORT": env_default("MYSQL_PORT", "3306"),
-        }
-    }
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
