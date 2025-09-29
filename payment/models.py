@@ -1,7 +1,7 @@
-from django.utils import timezone
-from django.db import models
 from car.models import *
 from hotel.models import *
+from django.db import models
+from django.utils import timezone
 
 class KPayPayment(models.Model):
     METHOD_CHOICES = (("momo", "Mobile Money"), ("cc", "Card"))
@@ -40,7 +40,11 @@ class RoomPayment(models.Model):
     booking = models.OneToOneField(RoomBooking, on_delete=models.CASCADE, related_name='payment', null=True, blank=True)
     provider = models.CharField(max_length=50, default='kpay')
     refid = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    # Tid returned by KPay (store for checkstatus)
     provider_tid = models.CharField(max_length=100, null=True, blank=True)
+    # Store human description from gateway (e.g., error reason)
+    statusdesc = models.TextField(null=True, blank=True)
+
     checkout_url = models.URLField(null=True, blank=True)
     pay_account = models.CharField(max_length=50, null=True, blank=True)
     raw = models.JSONField(null=True, blank=True)
@@ -57,6 +61,8 @@ class CarPayment(models.Model):
     provider = models.CharField(max_length=50, default='kpay', null=True, blank=True)
     refid = models.CharField(max_length=100, unique=True, null=True, blank=True)
     provider_tid = models.CharField(max_length=100, null=True, blank=True)
+    statusdesc = models.TextField(null=True, blank=True)
+
     checkout_url = models.URLField(null=True, blank=True)
     pay_account = models.CharField(max_length=50, null=True, blank=True)
     raw = models.JSONField(null=True, blank=True)
