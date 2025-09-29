@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 # Load the .env next to manage.py no matter the working dir of Gunicorn
-load_dotenv(dotenv_path=BASE_DIR / ".env")
+load_dotenv(dotenv_path=BASE_DIR / ".env", override=True)
 
 def env_bool(key: str, default: bool = False) -> bool:
     v = os.getenv(key)
