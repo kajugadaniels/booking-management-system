@@ -8,32 +8,32 @@ from django.conf import settings
 from django.urls import reverse
 
 logger = logging.getLogger(__name__)
-HTTP_TIMEOUT = int(getattr(settings, "KPAY_READ_TIMEOUT", 20))
+
+# ---- HTTP config ----
+HTTP_TIMEOUT = (settings.KPAY_CONNECT_TIMEOUT, settings.KPAY_READ_TIMEOUT)
 
 def _session() -> requests.Session:
+    """
+    Fresh session per request (safe for gunicorn/uwsgi workers).
+    Uses Basic Auth + JSON headers as per KPay guide.
+    """
     s = requests.Session()
     s.auth = (settings.KPAY_USERNAME, settings.KPAY_PASSWORD)
     s.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
-    # Optional proxy support
-    proxies: Dict[str, str] = {}
-    if getattr(settings, "KPAY_HTTP_PROXY", ""):
-        proxies["http"] = settings.KPAY_HTTP_PROXY
-    if getattr(settings, "KPAY_HTTPS_PROXY", ""):
-        proxies["https"] = settings.KPAY_HTTPS_PROXY
-    if proxies:
-        s.proxies.update(proxies)
-    if getattr(settings, "KPAY_NO_PROXY", ""):
-        # requests respects env NO_PROXY; we can set it if provided
-        import os as _os
-        _os.environ["NO_PROXY"] = settings.KPAY_NO_PROXY
-        _os.environ["no_proxy"] = settings.KPAY_NO_PROXY
     return s
 
 def _full_url(path: str = "/") -> str:
+    """
+    Always join against the base URL which ends with a slash.
+    """
     base = settings.KPAY_BASE_URL.rstrip("/") + "/"
     return urljoin(base, path.lstrip("/"))
 
 def _abs_url(request, url_name: str) -> str:
+    """
+    Absolute URL for our public endpoints (webhook/redirect).
+    Prefers SITE_URL when provided; else uses request.build_absolute_uri.
+    """
     rel = reverse(url_name)
     site = getattr(settings, "SITE_URL", "") or ""
     if site:
@@ -75,6 +75,7 @@ def _pick_bank_id(msisdn: str, pmethod: str) -> str:
         return "63510"  # MTN MoMo
     return "63510"
 
+# ---- Core KPay calls ----
 def create_kpay_payment(
     *,
     request,
@@ -86,6 +87,10 @@ def create_kpay_payment(
     customer_phone: Optional[str],
     pmethod: str = "cc",
 ) -> Tuple[int, Dict[str, Any]]:
+    """
+    Initiate a payment with KPay (card or mobile money).
+    Returns (http_status_code, parsed_json_dict)
+    """
     msisdn = normalize_msisdn(customer_phone or "")
     if pmethod == "momo":
         ok, normalized, err = validate_and_normalize_momo(msisdn)
@@ -97,7 +102,7 @@ def create_kpay_payment(
 
     payload: Dict[str, Any] = {
         "action": "pay",
-        "msisdn": msisdn or "250780000000",
+        "msisdn": msisdn or "250780000000",  # benign default for card
         "email": customer_email or "",
         "details": details,
         "refid": refid,
@@ -105,24 +110,27 @@ def create_kpay_payment(
         "currency": "RWF",
         "cname": customer_name or "",
         "cnumber": getattr(settings, "KPAY_CNUMBER", ""),
-        "pmethod": pmethod,
+        "pmethod": pmethod,  # 'momo' or 'cc'
         "retailerid": settings.KPAY_RETAILER_ID,
         "returl": _abs_url(request, "payment:kpay_webhook"),
         "redirecturl": _abs_url(request, "payment:kpay_redirect"),
         "bankid": bankid,
     }
+
     logo = getattr(settings, "KPAY_LOGO_URL", "")
     if logo:
         payload["logourl"] = logo
 
+    url = _full_url("/")
     try:
-        s = _session()
-        api_root = _full_url("/")
         logger.info(
-            "KPay POST %s ref=%s method=%s retailer=%s user=%s",
-            api_root, refid, pmethod, settings.KPAY_RETAILER_ID, settings.KPAY_USERNAME
+            "KPay create: POST %s ref=%s method=%s amount=%s retailer=%s as %s",
+            url, refid, pmethod, amount, settings.KPAY_RETAILER_ID, settings.KPAY_USERNAME
         )
-        res = s.post(api_root, json=payload, timeout=HTTP_TIMEOUT)
+        s = _session()
+        # Use json= to let requests set Content-Length & encode properly
+        res = s.post(url, json=payload, timeout=HTTP_TIMEOUT)
+        # As per gateway behavior: HTTP 200 even on logical errors (retcode != 0)
         data = res.json()
         logger.info("KPay create response (%s): %s", res.status_code, data)
         return res.status_code, data
@@ -136,10 +144,11 @@ def check_kpay_status(*, tid: Optional[str] = None, refid: Optional[str] = None)
         payload["tid"] = tid
     if refid:
         payload["refid"] = refid
+
+    url = _full_url("/")
     try:
         s = _session()
-        api_root = _full_url("/")
-        res = s.post(api_root, json=payload, timeout=HTTP_TIMEOUT)
+        res = s.post(url, json=payload, timeout=HTTP_TIMEOUT)
         data = res.json()
         logger.info("KPay status response (%s): %s", res.status_code, data)
         return res.status_code, data
