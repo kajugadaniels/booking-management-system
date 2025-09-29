@@ -1,179 +1,155 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from ast import literal_eval
+
 load_dotenv()
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# --- Helpers ---
+def env_bool(key: str, default: bool = False) -> bool:
+    v = os.getenv(key)
+    if v is None:
+        return default
+    v = str(v).strip().lower()
+    return v in ("1", "true", "yes", "on")
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
+def env_list(key: str, default=None, sep=","):
+    raw = os.getenv(key)
+    if not raw:
+        return default or []
+    return [x.strip() for x in raw.split(sep) if x.strip()]
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-5_i%@9rq^#@p8)2#qx0#401ofqe=(6h5&uzf57@zo92uyv%@d_'
+def env_default(key: str, default: str = "") -> str:
+    return os.getenv(key, default).strip()
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# --- Core ---
+SECRET_KEY = env_default("SECRET_KEY", "change-me-in-env")
+DEBUG = env_bool("DEBUG", True)
 
-ALLOWED_HOSTS = ['*']
-
-
-# Application definition
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", ["*"])
+CSRF_TRUSTED_ORIGINS = [o if "://" in o else f"https://{o}" for o in env_list("CSRF_TRUSTED_ORIGINS", [])]
+SITE_URL = env_default("SITE_URL", "")
 
 INSTALLED_APPS = [
-    'jazzmin',
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
-    
+    "jazzmin",
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+
     # Third party
-    'django.contrib.humanize',
-    'whitenoise.runserver_nostatic',
+    "django.contrib.humanize",
+    "whitenoise.runserver_nostatic",
 
     # Custom apps
-    'car',
-    'base',
-    'user',
-    'hotel',
-    'plane',
-    'account',
-    'payment',
-    'partner',
-    'carPartner',
-    'hotelPartner',
+    "car",
+    "base",
+    "user",
+    "hotel",
+    "plane",
+    "account",
+    "payment",
+    "partner",
+    "carPartner",
+    "hotelPartner",
 ]
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = 'pluto.urls'
+ROOT_URLCONF = "pluto.urls"
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [os.path.join(BASE_DIR,'templates')],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'pluto.wsgi.application'
+WSGI_APPLICATION = "pluto.wsgi.application"
 
-
-# Database
-# https://docs.djangoproject.com/en/5.0/ref/settings/#databases
-
-# DATABASES =  {
-#     'default': {
-#         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': os.getenv("MYSQL_DB"),
-#         'USER': os.getenv("MYSQL_USER"),
-#         'PASSWORD': os.getenv("MYSQL_PASSWORD"),
-#         'HOST': os.getenv("MYSQL_HOST"),
-#         'PORT': os.getenv("MYSQL_PORT"),
-#     }
-# }
-
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv("POSTGRES_DB", ""),
-        'USER': os.getenv("POSTGRES_USER", ""),
-        'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
-        'HOST': os.getenv("POSTGRES_HOST", ""),
-        'PORT': os.getenv("POSTGRES_PORT", ""),
+# --- Database ---
+if env_default("DJANGO_DB", "").lower() == "mysql":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": env_default("MYSQL_DB"),
+            "USER": env_default("MYSQL_USER"),
+            "PASSWORD": env_default("MYSQL_PASSWORD"),
+            "HOST": env_default("MYSQL_HOST", "127.0.0.1"),
+            "PORT": env_default("MYSQL_PORT", "3306"),
+        }
     }
-}
-
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.sqlite3',
-#         'NAME': BASE_DIR / 'db.sqlite3',
-#     }
-# }
-
-
-# Password validation
-# https://docs.djangoproject.com/en/5.0/ref/settings/#auth-password-validators
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env_default("POSTGRES_DB"),
+            "USER": env_default("POSTGRES_USER"),
+            "PASSWORD": env_default("POSTGRES_PASSWORD"),
+            "HOST": env_default("POSTGRES_HOST", "127.0.0.1"),
+            "PORT": env_default("POSTGRES_PORT", "5432"),
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-
-# Internationalization
-# https://docs.djangoproject.com/en/5.0/topics/i18n/
-
-LANGUAGE_CODE = 'en-us'
-
-TIME_ZONE = 'UTC'
-
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
 USE_I18N = True
-
 USE_TZ = True
 
+# --- Static/Media ---
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = (BASE_DIR / "static",)
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.0/howto/static-files/
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
 
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATIC_URL = '/static/'
-STATICFILES_DIRS = (
-    os.path.join(BASE_DIR, 'static'),
-)
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+WHITENOISE_AUTOREFRESH = DEBUG
 
-MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, "media")
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
-WHITENOISE_AUTOREFRESH = True
-
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
-
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOW_ALL_ORIGINS = True
+AUTH_USER_MODEL = "account.User"
 
-AUTH_USER_MODEL = 'account.User'
+# --- Email ---
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = env_default("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(env_default("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_HOST_USER = env_default("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env_default("EMAIL_HOST_PASSWORD")
 
-# Email Backend Configuration
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = os.getenv('EMAIL_HOST')
-EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
-EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
-
+# --- Jazzmin (unchanged mostly) ---
 JAZZMIN_SETTINGS = {
     "site_title": "Pluto",
     "site_header": "Pluto",
@@ -181,12 +157,7 @@ JAZZMIN_SETTINGS = {
     "welcome_sign": "Pluto Welcome Admin",
     "show_sidebar": True,
     "navigation_expanded": True,
-    "order_with_respect_to": ["auth", "books", "books.author", "books.book"],
-    "icons": {
-        "auth": "fas fa-users-cog",
-        "auth.user": "fas fa-user",
-        "auth.Group": "fas fa-users",
-    },
+    "icons": {"auth": "fas fa-users-cog", "auth.user": "fas fa-user", "auth.Group": "fas fa-users"},
     "custom_css": "css/jazzmin.css",
     "custom_js": None,
     "navbar_fixed": True,
@@ -206,59 +177,47 @@ JAZZMIN_SETTINGS = {
     "related_modal_active": False,
 }
 
+# --- Logging (surface payment/KPay logs) ---
 LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'handlers': {
-        'console': {'class': 'logging.StreamHandler', 'level': 'INFO'},
-    },
-    'root': {'handlers': ['console'], 'level': 'INFO'},
-    'loggers': {
-        'django': {'handlers': ['console'], 'level': 'ERROR', 'propagate': True},
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler", "level": "INFO"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "ERROR", "propagate": True},
+        "payment": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
 
-# Caching
-# CACHES = {
-#     'default': {
-#         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-#         'LOCATION': 'pluto-cache',
-#     }
-# }
-
 AUTHENTICATION_BACKENDS = [
-    'django.contrib.auth.backends.ModelBackend',
-    'partner.backends.PartnerBackend',
+    "django.contrib.auth.backends.ModelBackend",
+    "partner.backends.PartnerBackend",
 ]
 
-# TTL for partner JWT (in seconds)
-PARTNER_JWT_EXPIRATION = 60 * 60 * 24  # 1 day
+# Upload limits (Dropzone/base64 friendly)
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(env_default("DATA_UPLOAD_MAX_MEMORY_SIZE", "104857600"))
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(env_default("FILE_UPLOAD_MAX_MEMORY_SIZE", "10485760"))
+DATA_UPLOAD_MAX_NUMBER_FIELDS = int(env_default("DATA_UPLOAD_MAX_NUMBER_FIELDS", "10000"))
+# FILE_UPLOAD_TEMP_DIR = env_default("FILE_UPLOAD_TEMP_DIR", str(BASE_DIR / "tmp"))
 
-# ---- Upload limits (tuned for Dropzone base64 fields) ----
-# Default is ~2.5MB which is far too small for multiple base64 images.
-DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", 104_857_600))  # 100 MB
-FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", 10_485_760))   # 10 MB (files over this stream to disk)
+# --- KPay config (now purely env-driven) ---
+KPAY_BASE_URL = env_default("KPAY_BASE_URL", "https://pay.esicia.rw").rstrip("/")
+KPAY_USERNAME = env_default("KPAY_USERNAME")
+KPAY_PASSWORD = env_default("KPAY_PASSWORD")
+KPAY_RETAILER_ID = env_default("KPAY_RETAILER_ID")
+KPAY_CNUMBER = env_default("KPAY_CNUMBER")
+KPAY_RETURL = env_default("KPAY_RETURL", f"{SITE_URL}/payment/kpay/webhook/")
+KPAY_REDIRECT_URL = env_default("KPAY_REDIRECT_URL", f"{SITE_URL}/payment/kpay/redirect/")
+KPAY_CONNECT_TIMEOUT = float(env_default("KPAY_CONNECT_TIMEOUT", "5"))
+KPAY_READ_TIMEOUT = float(env_default("KPAY_READ_TIMEOUT", "20"))
+KPAY_LOGO_URL = env_default("KPAY_LOGO_URL", "")
 
-# If you post many fields (formsets + many base64 inputs), raise this a bit.
-DATA_UPLOAD_MAX_NUMBER_FIELDS = int(os.getenv("DATA_UPLOAD_MAX_NUMBER_FIELDS", 10_000))
-
-# Optional: place temp uploads in a known path (ensure it exists & writable)
-# FILE_UPLOAD_TEMP_DIR = os.getenv("FILE_UPLOAD_TEMP_DIR", os.path.join(BASE_DIR, "tmp"))
-# os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
-
-# --- KPay configuration ---
-KPAY_ENV = os.getenv("KPAY_ENV", "https://pay.esicia.com").lower()
-KPAY_BASE_URL = "https://pay.esicia.com" if KPAY_ENV == "https://pay.esicia.com" else "https://pay.esicia.com"
-
-KPAY_USERNAME = os.getenv("KPAY_USERNAME", "")
-KPAY_PASSWORD = os.getenv("KPAY_PASSWORD", "")
-KPAY_RETAILER_ID = os.getenv("KPAY_RETAILER_ID", "")
-KPAY_CNUMBER = os.getenv("KPAY_CNUMBER", "")
-
-# Your public endpoints (update to your real domain)
-KPAY_RETURL = os.getenv("KPAY_RETURL", "https://plutobooking.com/payment/kpay/webhook/")
-KPAY_REDIRECT_URL = os.getenv("KPAY_REDIRECT_URL", "https://plutobooking.com/payment/kpay/redirect/")
-
-# Optional request timeouts
-KPAY_CONNECT_TIMEOUT = float(os.getenv("KPAY_CONNECT_TIMEOUT", "5"))
-KPAY_READ_TIMEOUT = float(os.getenv("KPAY_READ_TIMEOUT", "20"))
+# --- Security hardening for production ---
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(env_default("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
