@@ -110,6 +110,17 @@ def _extract_refid_from_request(request) -> str:
 def _extract_tid_from_request(request) -> str:
     return str(request.GET.get("tid") or request.session.get("kpay_last_tid") or "")
 
+def _best_error_message(data: dict, retcode: int) -> str:
+    """
+    Build a human error summary from KPay payload.
+    Prefer statusdesc/statusmsg; fall back to our retcode map.
+    """
+    desc = str(data.get("statusdesc") or "").strip()
+    msg  = str(data.get("statusmsg") or "").strip()
+    base = _retcode_desc(retcode)
+    parts = [p for p in [desc, msg] if p]
+    return " — ".join(parts) if parts else base
+
 def _start_and_route(
     request,
     *,
@@ -163,12 +174,12 @@ def _start_and_route(
         _persist_session_refs(request, refid=refid, tid=tid, method=pmethod)
 
     if retcode != 0:
-        desc = _retcode_desc(retcode)
+        human = _best_error_message(data, retcode)
         try:
-            _update_local_payment(refid, statusid="02", statusdesc=desc, tid=tid or None)
+            _update_local_payment(refid, statusid="02", statusdesc=human, tid=tid or None)
         except Exception:
             pass
-        ctx = {"refid": refid, "mode": pmethod, "error": f"KPay error: {desc}", "can_retry": True}
+        ctx = {"refid": refid, "mode": pmethod, "error": f"KPay error: {human}", "can_retry": True}
         return render(request, "pages/payment/processing.html", ctx, status=502)
 
     if statusid == "01":
@@ -251,12 +262,12 @@ def pay_car_booking(request, refid: str):
         _persist_session_refs(request, refid=refid, tid=tid, method=method)
 
     if retcode != 0:
-        desc = _retcode_desc(retcode)
+        human = _best_error_message(data, retcode)
         try:
-            _update_local_payment(refid, statusid="02", statusdesc=desc, tid=tid or None)
+            _update_local_payment(refid, statusid="02", statusdesc=human, tid=tid or None)
         except Exception:
             pass
-        ctx = {"refid": refid, "mode": method, "error": f"KPay error: {desc}", "can_retry": True}
+        ctx = {"refid": refid, "mode": method, "error": f"KPay error: {human}", "can_retry": True}
         return render(request, "pages/payment/processing.html", ctx, status=502)
 
     if statusid == "01":
