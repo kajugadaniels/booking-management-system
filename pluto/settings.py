@@ -1,19 +1,16 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from ast import literal_eval
-
-load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# Load the .env next to manage.py no matter the working dir of Gunicorn
+load_dotenv(dotenv_path=BASE_DIR / ".env")
 
-# --- Helpers ---
 def env_bool(key: str, default: bool = False) -> bool:
     v = os.getenv(key)
     if v is None:
         return default
-    v = str(v).strip().lower()
-    return v in ("1", "true", "yes", "on")
+    return str(v).strip().lower() in ("1", "true", "yes", "on")
 
 def env_list(key: str, default=None, sep=","):
     raw = os.getenv(key)
@@ -24,7 +21,6 @@ def env_list(key: str, default=None, sep=","):
 def env_default(key: str, default: str = "") -> str:
     return os.getenv(key, default).strip()
 
-# --- Core ---
 SECRET_KEY = env_default("SECRET_KEY", "change-me-in-env")
 DEBUG = env_bool("DEBUG", True)
 
@@ -40,12 +36,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-
-    # Third party
     "django.contrib.humanize",
     "whitenoise.runserver_nostatic",
-
-    # Custom apps
     "car",
     "base",
     "user",
@@ -89,7 +81,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "pluto.wsgi.application"
 
-# --- Database ---
+# Database (Postgres by default)
 # if env_default("DJANGO_DB", "").lower() == "mysql":
 #     DATABASES = {
 #         "default": {
@@ -124,35 +116,23 @@ DATABASES = {
     }
 }
 
-AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
-]
-
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-# --- Static/Media ---
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = (BASE_DIR / "static",)
-
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
-
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 WHITENOISE_AUTOREFRESH = DEBUG
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
 CORS_ALLOW_ALL_ORIGINS = True
 AUTH_USER_MODEL = "account.User"
 
-# --- Email ---
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = env_default("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(env_default("EMAIL_PORT", "587"))
@@ -160,7 +140,6 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_HOST_USER = env_default("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = env_default("EMAIL_HOST_PASSWORD")
 
-# --- Jazzmin (unchanged mostly) ---
 JAZZMIN_SETTINGS = {
     "site_title": "Pluto",
     "site_header": "Pluto",
@@ -188,7 +167,6 @@ JAZZMIN_SETTINGS = {
     "related_modal_active": False,
 }
 
-# --- Logging (surface payment/KPay logs) ---
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -205,13 +183,13 @@ AUTHENTICATION_BACKENDS = [
     "partner.backends.PartnerBackend",
 ]
 
-# Upload limits (Dropzone/base64 friendly)
+# Upload limits
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(env_default("DATA_UPLOAD_MAX_MEMORY_SIZE", "104857600"))
 FILE_UPLOAD_MAX_MEMORY_SIZE = int(env_default("FILE_UPLOAD_MAX_MEMORY_SIZE", "10485760"))
 DATA_UPLOAD_MAX_NUMBER_FIELDS = int(env_default("DATA_UPLOAD_MAX_NUMBER_FIELDS", "10000"))
 # FILE_UPLOAD_TEMP_DIR = env_default("FILE_UPLOAD_TEMP_DIR", str(BASE_DIR / "tmp"))
 
-# --- KPay config (now purely env-driven) ---
+# --- KPay (purely env-driven) ---
 KPAY_BASE_URL = env_default("KPAY_BASE_URL", "https://pay.esicia.rw").rstrip("/")
 KPAY_USERNAME = env_default("KPAY_USERNAME")
 KPAY_PASSWORD = env_default("KPAY_PASSWORD")
@@ -223,7 +201,12 @@ KPAY_CONNECT_TIMEOUT = float(env_default("KPAY_CONNECT_TIMEOUT", "5"))
 KPAY_READ_TIMEOUT = float(env_default("KPAY_READ_TIMEOUT", "20"))
 KPAY_LOGO_URL = env_default("KPAY_LOGO_URL", "")
 
-# --- Security hardening for production ---
+# Optional outbound proxy for KPay (see payment.utils)
+KPAY_HTTP_PROXY = env_default("KPAY_HTTP_PROXY", "")
+KPAY_HTTPS_PROXY = env_default("KPAY_HTTPS_PROXY", "")
+KPAY_NO_PROXY = env_default("KPAY_NO_PROXY", "")
+
+# --- Security: enable when not DEBUG ---
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
