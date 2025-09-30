@@ -1,37 +1,37 @@
 import uuid
 from random import sample
-from base.models import *
-from hotel.forms import *
-from hotel.models import *
-from payment.utils import *
-from payment.models import *
+from decimal import Decimal
+from urllib.parse import urlencode as _urlencode
+
+from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError
 from django.core.mail import send_mail
 from django.db.models import Avg, Count, Q
 from django.core.paginator import Paginator
 from django.template.loader import render_to_string
-from django.views.decorators.cache import cache_page
-from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect, render
 
+from base.models import *
+from hotel.forms import *
+from hotel.models import *
+from payment.models import *
+from payment.utils import validate_and_normalize_momo, normalize_msisdn, looks_like_rw_momo
+
 DEFAULT_IMAGE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQVQfxEyRp184pVTen_MQe-LEqhLZxhWAWj9A&s"
+
 
 def getHotels(request):
     site_settings = Setting.objects.first()
 
-    # --- Get filters from query string
     province_filter = request.GET.get('province')
     stars_filter = request.GET.get('stars')
     review_sort = request.GET.get('review_sort')
 
-    # --- Base queryset
     hotels = Hotel.objects.annotate(avg_rating=Avg('reviews__rating'))
 
-    # --- Apply filters
     if province_filter:
         hotels = hotels.filter(province__iexact=province_filter)
-
     if stars_filter:
         try:
             stars_filter = int(stars_filter)
@@ -39,7 +39,6 @@ def getHotels(request):
         except ValueError:
             pass
 
-    # --- Apply sorting
     if review_sort == 'high':
         hotels = hotels.order_by('-avg_rating', '-created_at')
     elif review_sort == 'low':
@@ -47,19 +46,16 @@ def getHotels(request):
     else:
         hotels = hotels.order_by('-created_at')
 
-    # --- Pagination
     paginator = Paginator(hotels, 16)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    # --- Prepare data for template
     hotel_data = []
     for hotel in page_obj:
         image = HotelImage.objects.filter(hotel=hotel).first()
         image_url = image.image.url if image else DEFAULT_IMAGE
         all_rooms = HotelRoom.objects.filter(hotel=hotel)
         available_rooms = all_rooms.filter(is_available=True)
-
         hotel_data.append({
             'instance': hotel,
             'image': image_url,
@@ -68,11 +64,9 @@ def getHotels(request):
             'avg_rating': round(hotel.avg_rating or 0, 1),
         })
 
-    # --- For filters
     provinces = [label for _, label in Hotel.PROVINCE_CHOICES]
     stars = Hotel.objects.values_list('stars', flat=True).distinct().order_by()
 
-    # --- Clean querystring for pagination links
     get_params = request.GET.copy()
     if 'page' in get_params:
         del get_params['page']
@@ -89,15 +83,14 @@ def getHotels(request):
         'review_sort': review_sort,
         'cleaned_querystring': cleaned_querystring,
     }
-
     return render(request, 'pages/hotels/index.html', context)
+
 
 def hotelRooms(request, hotel_id):
     site_settings = Setting.objects.first()
     hotel = get_object_or_404(Hotel, id=hotel_id)
     rooms = HotelRoom.objects.filter(hotel=hotel, is_available=True)
 
-    # Filters
     min_price = request.GET.get('min_price')
     max_price = request.GET.get('max_price')
     occupancy = request.GET.get('occupancy')
@@ -122,7 +115,6 @@ def hotelRooms(request, hotel_id):
         for amenity_id in selected_amenities:
             rooms = rooms.filter(room_amenities__amenity_id=amenity_id)
 
-    # Sorting
     sort = request.GET.get('sort')
     if sort == 'price_asc':
         rooms = rooms.order_by('price_per_night')
@@ -131,12 +123,10 @@ def hotelRooms(request, hotel_id):
     else:
         rooms = rooms.order_by('-created_at')
 
-    # Pagination
     paginator = Paginator(rooms.distinct(), 6)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    # Image & amenities processing
     room_data = []
     for room in page_obj:
         image_url = DEFAULT_IMAGE
@@ -157,7 +147,6 @@ def hotelRooms(request, hotel_id):
             'amenities': [ra.amenity.name for ra in random_amenities],
         })
 
-    # Query string for clean pagination links
     get_params = request.GET.copy()
     if 'page' in get_params:
         del get_params['page']
@@ -175,22 +164,19 @@ def hotelRooms(request, hotel_id):
         'sort': sort,
         'cleaned_querystring': cleaned_querystring,
     }
-
     return render(request, 'pages/hotels/rooms/index.html', context)
+
 
 def roomDetails(request, hotel_id, room_id):
     """
     Room details + booking + review.
 
-    Booking POST respects the same fields as the car flow:
-      - pmethod_choice: 'cc' or 'momo'
-      - momo_msisdn: optional; validated/normalized if 'momo'
-      - pay_amount_rwf: browser-computed RWF integer forwarded to payment
+    Key changes:
+    - Store RoomBooking.total_price **in RWF**, using the browser's `pay_amount_rwf`.
+      If missing, convert USD→RWF server-side.
+    - Forward `pay_amount_rwf` to payment step.
+    - Respect MoMo/Card selection from the booking widget (same as car flow).
     """
-    from urllib.parse import urlencode
-    from django.conf import settings
-    from payment.utils import validate_and_normalize_momo
-
     site_settings = Setting.objects.first()
     hotel = get_object_or_404(Hotel, id=hotel_id)
     room = get_object_or_404(HotelRoom, id=room_id, hotel=hotel)
@@ -242,7 +228,18 @@ def roomDetails(request, hotel_id, room_id):
                 if nights <= 0:
                     messages.error(request, "Check-out date must be after Check-in date.")
                 else:
-                    booking.total_price = nights * room.price_per_night
+                    # --- Prefer client RWF (exactly what user saw)
+                    raw_client_rwf = (request.POST.get("pay_amount_rwf") or "").strip()
+                    client_rwf = int("".join(ch for ch in raw_client_rwf if ch.isdigit()) or "0")
+
+                    # --- Fallback conversion if needed
+                    if client_rwf <= 0:
+                        usd_total = float(nights) * float(room.price_per_night)
+                        rate = float(getattr(settings, "USD_RWF_RATE", 1400))
+                        client_rwf = int(round(usd_total * rate))
+
+                    # Persist **RWF** in booking.total_price
+                    booking.total_price = Decimal(client_rwf)
                     booking.save()
 
                     # Create internal payment reference
@@ -250,10 +247,9 @@ def roomDetails(request, hotel_id, room_id):
                     RoomPayment.objects.create(booking=booking, refid=refid, status='pending')
                     request.session['recent_refid'] = refid
 
-                    # Respect the same payment fields used on the car booking form
+                    # Respect payment method + optional msisdn from the form
                     pmethod_choice = (request.POST.get("pmethod_choice") or "cc").lower()
                     msisdn_post = (request.POST.get("momo_msisdn") or "").strip()
-                    pay_amount_rwf = (request.POST.get("pay_amount_rwf") or "").strip()
 
                     query = {"method": pmethod_choice}
 
@@ -277,8 +273,6 @@ def roomDetails(request, hotel_id, room_id):
                             return render(request, 'pages/hotels/rooms/show.html', context)
 
                         query["msisdn"] = normalized
-
-                        # Optionally persist normalized phone on profile (non-blocking)
                         try:
                             if getattr(request.user, "phone_number", "") != normalized:
                                 request.user.phone_number = normalized
@@ -286,10 +280,8 @@ def roomDetails(request, hotel_id, room_id):
                         except Exception:
                             pass
 
-                    # Forward browser-computed RWF amount
-                    amt_digits = "".join(ch for ch in pay_amount_rwf if ch.isdigit())
-                    if amt_digits and int(amt_digits) > 0:
-                        query["pay_amount_rwf"] = amt_digits
+                    # Forward exact amount sent to DB
+                    query["pay_amount_rwf"] = str(client_rwf)
 
                     # Emails
                     user_subject = "Your Room Booking Has Been Received"
@@ -306,9 +298,8 @@ def roomDetails(request, hotel_id, room_id):
 
                     messages.success(request, f"Booking confirmed for {nights} night(s)! Proceed to payment.")
 
-                    # Redirect to payment with method + (optional) msisdn + pay_amount_rwf
                     pay_url = reverse('payment:payRoomBooking', kwargs={'refid': refid})
-                    return redirect(f"{pay_url}?{urlencode(query)}")
+                    return redirect(f"{pay_url}?{_urlencode(query)}")
 
     context = {
         'settings': site_settings,
