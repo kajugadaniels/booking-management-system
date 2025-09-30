@@ -3,3 +3,16 @@ staticfiles/
 .env/
 .env.production
 db.sqlite3db.sqlite3
+# Secrets
+.env
+*.secret
+*.key
+*.pem
+git-secret.*
+
+# Secrets
+.env
+*.secret
+*.key
+*.pem
+git-secret.*
