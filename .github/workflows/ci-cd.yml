@@ -91,122 +91,130 @@ jobs:
           require "${{ secrets.PROJECT_DIR }}"       "PROJECT_DIR"
           require "${{ secrets.GHCR_USERNAME }}"     "GHCR_USERNAME"
           require "${{ secrets.GHCR_TOKEN }}"        "GHCR_TOKEN"
-          # SERVER_SUDO_PASS is optional; used only if needed
+          # SERVER_SUDO_PASS is optional; used only if Docker needs sudo+password.
 
-      - name: SSH – ensure target dirs exist
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host:     ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          port:     ${{ secrets.SERVER_SSH_PORT }}
-          key:      ${{ secrets.SERVER_SSH_KEY }}
-          script_stop: true
-          script: |
-            set -Eeuo pipefail
-            mkdir -p "${{ secrets.PROJECT_DIR }}"
-            mkdir -p "${{ secrets.PROJECT_DIR }}/staticfiles" "${{ secrets.PROJECT_DIR }}/media" "${{ secrets.PROJECT_DIR }}/tmp"
+      - name: Prepare SSH key
+        id: prep_ssh
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.ssh"
+          KEY="$HOME/.ssh/pluto_deploy"
+          printf '%s\n' "${{ secrets.SERVER_SSH_KEY }}" > "$KEY"
+          chmod 600 "$KEY"
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
 
-      - name: SCP – upload compose file
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host:     ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          port:     ${{ secrets.SERVER_SSH_PORT }}
-          key:      ${{ secrets.SERVER_SSH_KEY }}
-          source: "./docker-compose.prod.yml"
-          target: "${{ secrets.PROJECT_DIR }}/"
-          overwrite: true
-          strip_components: 0
+      - name: Ensure target dirs exist (remote)
+        shell: bash
+        run: |
+          SSH_OPTS="-i '${{ steps.prep_ssh.outputs.key }}' -p '${{ secrets.SERVER_SSH_PORT }}' -o StrictHostKeyChecking=no"
+          ssh $SSH_OPTS "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}" \
+            "set -Eeuo pipefail; mkdir -p '${{ secrets.PROJECT_DIR }}'/staticfiles '${{ secrets.PROJECT_DIR }}'/media '${{ secrets.PROJECT_DIR }}'/tmp"
 
-      # If you keep an nginx vhost file in the repo (optional), uncomment this block and set NGINX_VHOST_PATH
-      # - name: SCP – upload nginx vhost (optional)
-      #   if: ${{ env.NGINX_VHOST_PATH != '' }}
-      #   uses: appleboy/scp-action@v0.1.7
-      #   with:
-      #     host:     ${{ secrets.SERVER_HOST }}
-      #     username: ${{ secrets.SERVER_USER }}
-      #     port:     ${{ secrets.SERVER_SSH_PORT }}
-      #     key:      ${{ secrets.SERVER_SSH_KEY }}
-      #     source: "${{ env.NGINX_VHOST_PATH }}"
-      #     target: "/etc/nginx/sites-available/pluto"
-      #     overwrite: true
-      #     strip_components: 0
+      - name: Upload docker-compose.prod.yml
+        shell: bash
+        run: |
+          SSH_OPTS="-i '${{ steps.prep_ssh.outputs.key }}' -p '${{ secrets.SERVER_SSH_PORT }}' -o StrictHostKeyChecking=no"
+          scp $SSH_OPTS ./docker-compose.prod.yml \
+            "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:${{ secrets.PROJECT_DIR }}/docker-compose.prod.yml"
 
-      - name: SSH – switch to Docker, pull & restart, enable nginx vhost
-        uses: appleboy/ssh-action@v1.2.0
+      - name: Deploy (pull new image & restart)
         env:
           PROJECT_DIR:        ${{ secrets.PROJECT_DIR }}
           GHCR_USERNAME:      ${{ secrets.GHCR_USERNAME }}
           GHCR_TOKEN:         ${{ secrets.GHCR_TOKEN }}
           SERVER_SUDO_PASS:   ${{ secrets.SERVER_SUDO_PASS }}
-          RELOAD_NGINX:       "0"   # set to "1" if you want to reload nginx
-        with:
-          host:     ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          port:     ${{ secrets.SERVER_SSH_PORT }}
-          key:      ${{ secrets.SERVER_SSH_KEY }}
-          script_stop: true
-          envs: PROJECT_DIR,GHCR_USERNAME,GHCR_TOKEN,SERVER_SUDO_PASS,RELOAD_NGINX
-          script: |
-            set -Eeuo pipefail
+          RELOAD_NGINX:       "0"   # set to "1" if you'd like to reload nginx after deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          SSH_OPTS="-i '${{ steps.prep_ssh.outputs.key }}' -p '${{ secrets.SERVER_SSH_PORT }}' -o StrictHostKeyChecking=no"
 
-            cd "${PROJECT_DIR}"
+          # Send env safely and run remote script
+          ssh $SSH_OPTS "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}" bash -s <<'REMOTE_EOF'
+          set -Eeuo pipefail
 
-            # Normalize compose file (defensive) & validate syntax
-            sed -i 's/\r$//' docker-compose.prod.yml
-            if command -v docker &>/dev/null && docker compose version &>/dev/null; then
-              COMPOSE="docker compose"
-            elif command -v docker-compose &>/dev/null; then
-              COMPOSE="docker-compose"
+          PROJECT_DIR="${PROJECT_DIR}"
+          GHCR_USERNAME="${GHCR_USERNAME}"
+          GHCR_TOKEN="${GHCR_TOKEN}"
+          SERVER_SUDO_PASS="${SERVER_SUDO_PASS:-}"
+          RELOAD_NGINX="${RELOAD_NGINX:-0}"
+
+          cd "$PROJECT_DIR"
+
+          # normalize compose file and select compose command
+          sed -i 's/\r$//' docker-compose.prod.yml
+
+          # Helper: check command availability
+          has() { command -v "$1" >/dev/null 2>&1; }
+
+          # Determine compose CLI
+          if has docker && docker compose version >/dev/null 2>&1; then
+            COMPOSE="docker compose"
+          elif has docker-compose; then
+            COMPOSE="docker-compose"
+          else
+            echo "ERROR: docker compose (v2) or docker-compose (v1) not installed."
+            exit 1
+          fi
+
+          # Validate compose YAML
+          $COMPOSE -f docker-compose.prod.yml config >/dev/null
+
+          # Figure out docker privilege mode
+          MODE=""
+          if docker ps >/dev/null 2>&1; then
+            MODE="plain"               # run docker directly
+          elif sudo -n docker ps >/dev/null 2>&1; then
+            MODE="sudo_nopass"         # sudo without password
+          else
+            if [ -n "$SERVER_SUDO_PASS" ]; then
+              MODE="sudo_pass"         # sudo with password via -S
             else
-              echo "ERROR: docker compose (v2) or docker-compose (v1) not installed."
+              echo "ERROR: Docker requires sudo but no SERVER_SUDO_PASS provided."
               exit 1
             fi
-            $COMPOSE -f docker-compose.prod.yml config >/dev/null
+          fi
 
-            # Figure out how to access docker: direct, sudo -n, or sudo -S with password
-            SUDO=""
-            if docker ps >/dev/null 2>&1; then
-              SUDO=""
-            elif sudo -n docker ps >/dev/null 2>&1; then
-              SUDO="sudo"
-            elif [ -n "${SERVER_SUDO_PASS:-}" ]; then
-              SUDO="sudo -S"
+          # Functions to run commands in each mode
+          run_docker() {
+            case "$MODE" in
+              plain)           eval "docker $*";;
+              sudo_nopass)     sudo docker "$@";;
+              sudo_pass)       echo "$SERVER_SUDO_PASS" | sudo -S -p "" docker "$@";;
+            esac
+          }
+          run_compose() {
+            case "$MODE" in
+              plain)           eval "$COMPOSE $*";;
+              sudo_nopass)     sudo $COMPOSE "$@";;
+              sudo_pass)       echo "$SERVER_SUDO_PASS" | sudo -S -p "" $COMPOSE "$@";;
+            esac
+          }
+
+          # GHCR login (handle sudo -S without colliding with --password-stdin)
+          if [ "$MODE" = "sudo_pass" ]; then
+            echo "$SERVER_SUDO_PASS" | sudo -S -p "" env GHCR_USERNAME="$GHCR_USERNAME" GHCR_TOKEN="$GHCR_TOKEN" \
+              bash -lc 'echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin'
+          else
+            echo "$GHCR_TOKEN" | run_docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
+          fi
+
+          # Pull latest image & (re)start services
+          run_compose -f docker-compose.prod.yml pull
+          run_compose -f docker-compose.prod.yml up -d --remove-orphans
+
+          # Optional nginx reload (if you manage vhost outside of the container)
+          if [ "$RELOAD_NGINX" = "1" ]; then
+            if [ "$MODE" = "sudo_pass" ]; then
+              echo "$SERVER_SUDO_PASS" | sudo -S -p "" systemctl reload nginx || true
             else
-              echo "ERROR: Docker requires sudo on server, but no passwordless sudo and no SERVER_SUDO_PASS provided."
-              exit 1
+              sudo systemctl reload nginx || true
             fi
+          fi
 
-            # GHCR login (works both with/without sudo; if using sudo -S, feed the pass)
-            if [ "$SUDO" = "sudo -S" ]; then
-              echo "${SERVER_SUDO_PASS}" | $SUDO -p "" docker login ghcr.io -u "${GHCR_USERNAME}" --password-stdin
-            else
-              $SUDO docker login ghcr.io -u "${GHCR_USERNAME}" --password-stdin <<< "${GHCR_TOKEN}"
-            fi
+          # Clean old dangling images (safe)
+          run_docker image prune -f
 
-            # Pull & restart
-            if [ "$SUDO" = "sudo -S" ]; then
-              echo "${SERVER_SUDO_PASS}" | $SUDO -p "" $COMPOSE -f docker-compose.prod.yml pull
-              echo "${SERVER_SUDO_PASS}" | $SUDO -p "" $COMPOSE -f docker-compose.prod.yml up -d --remove-orphans
-            else
-              $SUDO $COMPOSE -f docker-compose.prod.yml pull
-              $SUDO $COMPOSE -f docker-compose.prod.yml up -d --remove-orphans
-            fi
-
-            # Optional nginx reload
-            if [ "${RELOAD_NGINX:-0}" = "1" ]; then
-              if [ "$SUDO" = "sudo -S" ]; then
-                echo "${SERVER_SUDO_PASS}" | sudo -S -p "" systemctl reload nginx
-              else
-                sudo systemctl reload nginx || true
-              fi
-            fi
-
-            # Clean old images (safe)
-            if [ "$SUDO" = "sudo -S" ]; then
-              echo "${SERVER_SUDO_PASS}" | $SUDO -p "" docker image prune -f
-            else
-              $SUDO docker image prune -f
-            fi
-
-            echo "✅ Deploy complete."
+          echo "✅ Deploy complete."
+          REMOTE_EOF
