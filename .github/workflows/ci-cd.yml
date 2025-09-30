@@ -104,7 +104,6 @@ jobs:
             mkdir -p "${{ secrets.PROJECT_DIR }}/staticfiles" "${{ secrets.PROJECT_DIR }}/media" "${{ secrets.PROJECT_DIR }}/tmp"
             mkdir -p "${{ secrets.PROJECT_DIR }}/deploy/nginx"
 
-      # Upload compose file (always exists)
       - name: SCP – upload compose
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -117,7 +116,6 @@ jobs:
           overwrite: true
           strip_components: 0
 
-      # Upload vhost only if it exists in the repo
       - name: SCP – upload nginx vhost (optional)
         if: ${{ hashFiles('deploy/nginx/pluto.conf') != '' }}
         uses: appleboy/scp-action@v0.1.7
@@ -146,33 +144,47 @@ jobs:
             cd "${{ secrets.PROJECT_DIR }}"
 
             # Normalize compose YAML (defensive)
-            sed -i 's/\r$//' docker-compose.prod.yml
-            expand -t 2 docker-compose.prod.yml > .compose.tmp && mv .compose.tmp docker-compose.prod.yml
+            sed -i 's/\r$//' docker-compose.prod.yml || true
+            expand -t 2 docker-compose.prod.yml > .compose.tmp && mv .compose.tmp docker-compose.prod.yml || true
 
-            docker info >/dev/null
-            docker compose -f docker-compose.prod.yml config >/dev/null
+            # Choose compose command (plugin vs legacy)
+            dcompose() {
+              if docker compose version >/dev/null 2>&1; then
+                docker compose "$@"
+              else
+                docker-compose "$@"
+              fi
+            }
+
+            docker --version || true
+            dcompose version || true
+            dcompose -f docker-compose.prod.yml config >/dev/null
 
             # Stop legacy bare-metal Gunicorn if present
             sudo systemctl disable --now pluto-gunicorn || true
 
-            # If a new vhost was uploaded, enable it
+            # Install/enable nginx vhost if we uploaded it
             if [ -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" ]; then
               sudo mv -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" /etc/nginx/sites-available/pluto.conf
               sudo ln -sf /etc/nginx/sites-available/pluto.conf /etc/nginx/sites-enabled/pluto.conf
-            else
-              echo "No deploy/nginx/pluto.conf uploaded; keeping existing Nginx config."
+            fi
+
+            # Robust GHCR login: try --password-stdin, then -p (older docker/podman)
+            REG_USER="${{ secrets.GHCR_USERNAME }}"
+            REG_PASS="${{ secrets.GHCR_TOKEN }}"
+            if ! printf '%s' "$REG_PASS" | docker login ghcr.io -u "$REG_USER" --password-stdin; then
+              docker login ghcr.io -u "$REG_USER" -p "$REG_PASS"
             fi
 
             # Pull fresh image & recreate container
-            echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            dcompose -f docker-compose.prod.yml pull
+            dcompose -f docker-compose.prod.yml up -d --remove-orphans
 
             # Wait for health
             set +x
             echo "Waiting for app health..."
-            for i in {1..30}; do
-              if curl -fsS "http://127.0.0.1:18000/healthz" >/dev/null; then
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:18000/healthz" >/dev/null 2>&1; then
                 echo "App healthy."
                 break
               fi
@@ -192,11 +204,16 @@ jobs:
         with:
           host:     ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
-          port:     ${{ secrets.Server_SSH_PORT }}
+          port:     ${{ secrets.SERVER_SSH_PORT }}
           key:      ${{ secrets.SERVER_SSH_KEY }}
           script_stop: true
           script: |
             set -e
             cd "${{ secrets.PROJECT_DIR }}"
-            docker compose -f docker-compose.prod.yml ps
-            docker compose -f docker-compose.prod.yml images
+            if docker compose version >/dev/null 2>&1; then
+              docker compose -f docker-compose.prod.yml ps
+              docker compose -f docker-compose.prod.yml images
+            else
+              docker-compose -f docker-compose.prod.yml ps
+              docker-compose -f docker-compose.prod.yml images || true
+            fi
