@@ -90,7 +90,7 @@ jobs:
           test -n "${{ secrets.GHCR_USERNAME }}" || (echo "GHCR_USERNAME missing" && exit 1)
           test -n "${{ secrets.GHCR_TOKEN }}" || (echo "GHCR_TOKEN missing" && exit 1)
 
-      - name: SSH – ensure target dir exists
+      - name: SSH – create dirs
         uses: appleboy/ssh-action@v1.2.0
         with:
           host:     ${{ secrets.SERVER_HOST }}
@@ -102,20 +102,23 @@ jobs:
             set -Eeuo pipefail
             mkdir -p "${{ secrets.PROJECT_DIR }}"
             mkdir -p "${{ secrets.PROJECT_DIR }}/staticfiles" "${{ secrets.PROJECT_DIR }}/media" "${{ secrets.PROJECT_DIR }}/tmp"
+            echo "Project base: ${{ secrets.PROJECT_DIR }}"
 
-      - name: SCP – upload docker-compose.prod.yml exactly as-is
+      - name: SCP – upload compose and nginx vhost
         uses: appleboy/scp-action@v0.1.7
         with:
           host:     ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           port:     ${{ secrets.SERVER_SSH_PORT }}
           key:      ${{ secrets.SERVER_SSH_KEY }}
-          source: "docker-compose.prod.yml"
+          source: |
+            docker-compose.prod.yml
+            deploy/nginx/pluto.conf
           target: "${{ secrets.PROJECT_DIR }}/"
           overwrite: true
           strip_components: 0
 
-      - name: SSH – normalize, validate, pull image & restart
+      - name: SSH – switch to Docker, pull & restart, enable nginx vhost
         uses: appleboy/ssh-action@v1.2.0
         with:
           host:     ${{ secrets.SERVER_HOST }}
@@ -129,20 +132,63 @@ jobs:
 
             cd "${{ secrets.PROJECT_DIR }}"
 
-            # Normalize line endings and tabs (defensive)
+            # Normalize compose YAML (defensive)
             sed -i 's/\r$//' docker-compose.prod.yml
             expand -t 2 docker-compose.prod.yml > .compose.tmp && mv .compose.tmp docker-compose.prod.yml
 
-            # Validate YAML before doing anything else
-            docker compose -f docker-compose.prod.yml config
+            # Make sure Docker is alive
+            docker info >/dev/null
 
-            # Login to GHCR and update container
+            # Validate compose file
+            docker compose -f docker-compose.prod.yml config >/dev/null
+
+            # Stop legacy bare-metal Gunicorn (if it was running)
+            sudo systemctl disable --now pluto-gunicorn || true
+
+            # Enable Nginx vhost that points to Docker on 127.0.0.1:18000
+            sudo mv -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" /etc/nginx/sites-available/pluto.conf
+            sudo ln -sf /etc/nginx/sites-available/pluto.conf /etc/nginx/sites-enabled/pluto.conf
+            # (optional) remove any old socket-based config
+            # sudo rm -f /etc/nginx/sites-enabled/pluto-socket.conf || true
+
+            # Pull fresh app image & recreate container
             echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
+
+            # Wait for container health & app readiness
+            set +x
+            echo "Waiting for app health..."
+            for i in {1..30}; do
+              if curl -fsS "http://127.0.0.1:18000/healthz" >/dev/null; then
+                echo "App healthy."
+                break
+              fi
+              sleep 2
+            done
+            set -x
+
+            # Test & reload Nginx
+            sudo nginx -t
+            sudo systemctl reload nginx
 
             # Optional cleanup
             docker image prune -f
 
             set +x
             echo "Deploy complete."
+
+      - name: SSH – show running image digest (debug)
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host:     ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          port:     ${{ secrets.SERVER_SSH_PORT }}
+          key:      ${{ secrets.SERVER_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -e
+            cd "${{ secrets.PROJECT_DIR }}"
+            docker compose -f docker-compose.prod.yml ps
+            echo "Image in use:"
+            docker compose -f docker-compose.prod.yml images
