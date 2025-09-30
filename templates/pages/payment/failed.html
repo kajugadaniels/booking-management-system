@@ -51,10 +51,10 @@
 
     <div class="actions">
       <button class="btn primary" type="button" onclick="history.back()">Try again</button>
-      <a class="btn" href="/">Back home</a>
+      <a class="btn" href="{% url 'base:home' %}">Back home</a>
       <div class="spacer"></div>
-      <a class="btn outline" href="/cars/">Browse cars</a>
-      <a class="btn outline" href="/hotels/">Browse hotels</a>
+      <a class="btn outline" href="{% url 'car:getCars' %}">Browse more cars</a>
+      <a class="btn outline" href="{% url 'hotel:getHotels' %}">Browse more hotels</a>
     </div>
 
     <details class="details">
