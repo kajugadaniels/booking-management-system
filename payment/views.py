@@ -283,23 +283,111 @@ def pay_car_booking(request, refid: str):
 
 @require_GET
 def pay_room_booking(request, refid: str):
+    """
+    Start KPay for a room booking that already has a RoomPayment(refid=...).
+
+    Query params:
+      - method: 'cc' (default) or 'momo'
+      - msisdn: required when method='momo' (formats: 078xxxxxxx / 25078xxxxxxx)
+    """
     method = (request.GET.get("method") or "cc").lower()
-    msisdn = (request.GET.get("msisdn") or "").strip()
+    if method not in ("cc", "momo"):
+        return HttpResponseBadRequest("Unknown payment method")
+
+    # 1) Load our local payment + authoritative booking info
     rpay = get_object_or_404(RoomPayment, refid=refid)
     booking = rpay.booking
+    if not booking:
+        return HttpResponseBadRequest("Booking not found for this reference")
+
+    # Guard: non-positive amount
+    try:
+        amount = int(getattr(booking, "total_price", 0) or 0)
+    except Exception:
+        amount = 0
+    if amount <= 0:
+        return HttpResponseBadRequest("Invalid booking amount")
+
     user = booking.user
-    amount = int(getattr(booking, "total_price", 0) or 0)
-    details = f"Hotel booking – {getattr(booking, 'check_in', '')} → {getattr(booking, 'check_out', '')}".strip(" –")
-    return _start_and_route(
-        request,
+    customer_email = getattr(user, "email", "") or ""
+    # Prefer full name ⇒ name ⇒ username
+    customer_name = (
+        (getattr(user, "get_full_name", lambda: "")() or "").strip()
+        or getattr(user, "name", "") or getattr(user, "username", "") or "Customer"
+    )
+
+    # Build a friendly line item (dates)
+    check_in = getattr(booking, "check_in", "") or ""
+    check_out = getattr(booking, "check_out", "") or ""
+    details = f"Hotel booking – {check_in} → {check_out}".strip(" –") or "Hotel booking"
+
+    # 2) Validate/normalize MoMo input only if needed
+    msisdn_param = (request.GET.get("msisdn") or "").strip()
+    if method == "momo":
+        ok, normalized, err = validate_and_normalize_momo(msisdn_param or getattr(user, "phone_number", "") or "")
+        if not ok:
+            ctx = {
+                "refid": refid, "mode": "momo",
+                "error": err or "Invalid Mobile Money number.",
+                "can_retry": True,
+            }
+            return render(request, "pages/payment/processing.html", ctx, status=400)
+        msisdn = normalized
+    else:
+        # for card, we still pass a benign msisdn (KPay allows it)
+        msisdn = normalize_msisdn(msisdn_param or getattr(user, "phone_number", "") or "250780000000")
+
+    # 3) Persist minimal context for redirects/polling
+    _persist_session_refs(request, refid=refid, method=method)
+
+    # 4) Call KPay
+    status_code, data = create_kpay_payment(
+        request=request,
         refid=refid,
         amount=amount,
-        details=details or "Room booking",
-        customer_email=user.email,
-        customer_name=getattr(user, "get_full_name", lambda: user.username)() or user.username,
+        details=details,
+        customer_email=customer_email,
+        customer_name=customer_name,
+        customer_phone=msisdn,
         pmethod=method,
-        msisdn=msisdn or getattr(user, "phone_number", ""),
     )
+
+    tid = str(data.get("tid") or "")
+    statusid = str(data.get("statusid") or "")
+    statusdesc = str(data.get("statusdesc") or "")
+    retcode_raw = data.get("retcode", 0)
+    try:
+        retcode = int(retcode_raw or 0)
+    except (TypeError, ValueError):
+        retcode = 0
+
+    if tid:
+        _persist_session_refs(request, refid=refid, tid=tid, method=method)
+
+    # 5) Handle KPay errors (retcode != 0) with human message
+    if retcode != 0:
+        human = _best_error_message(data, retcode)
+        try:
+            _update_local_payment(refid, statusid="02", statusdesc=human, tid=tid or None)
+        except Exception:
+            pass
+        ctx = {"refid": refid, "mode": method, "error": f"KPay error: {human}", "can_retry": True}
+        return render(request, "pages/payment/processing.html", ctx, status=502)
+
+    # 6) Rare immediate success
+    if statusid == "01":
+        return redirect(f"{reverse('payment:payment_success')}?refid={refid}")
+
+    # 7) Route by payment method
+    if method == "cc":
+        checkout = data.get("url")
+        if checkout:
+            return HttpResponseRedirect(checkout)
+        # No URL? show processing and let polling decide
+        return render(request, "pages/payment/processing.html", {"refid": refid, "mode": "cc"})
+
+    # MoMo: show processing page and let polling / webhook finish it
+    return render(request, "pages/payment/processing.html", {"refid": refid, "mode": "momo"})
 
 @csrf_exempt
 @require_POST
