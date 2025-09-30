@@ -1,75 +1,244 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Processing Payment</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    body {font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; background:#fafafa; margin:0}
-    .card {max-width:620px; margin:64px auto; background:#fff; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.06); padding:28px 32px}
-    .spinner {width:26px; height:26px; border-radius:50%; border:3px solid #e0e0e0; border-top-color:#4f46e5; animation:spin 1s linear infinite; display:inline-block; vertical-align:middle}
-    @keyframes spin {to{transform: rotate(360deg)}}
-    .muted{color:#6b7280}
-    .error{color:#b91c1c; margin-top:10px}
-    .btn{display:inline-block; margin-top:14px; background:#111827; color:#fff; padding:10px 14px; border-radius:10px; text-decoration:none}
-    code{background:#f3f4f6; padding:2px 6px; border-radius:6px}
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h2>Processing your payment…</h2>
-    <p class="muted">Waiting for confirmation from the card processor.</p>
-    <div style="margin:18px 0"><span class="spinner"></span></div>
+{% extends 'layouts/app.html' %}
 
-    {% if refid %}<p class="muted">Reference: <code id="ref">{{ refid }}</code></p>{% endif %}
+{% block content %}
+<section class="pay-proc-wrapper">
+  <div class="pay-card">
+    <div class="pay-hero">
+      <div class="pay-icon is-spinning" aria-hidden="true">
+        <!-- animated spinner -->
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity=".18"/>
+          <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1>Processing your payment…</h1>
+      <p class="lead">
+        {% if mode == 'momo' %}Awaiting confirmation from Mobile Money.{% else %}Waiting for card authorization.{% endif %}
+        This usually takes a few seconds.
+      </p>
+    </div>
 
-    {% if error %}
-      <p class="error" id="err">{{ error }}</p>
-      {% if can_retry %}
-        <p class="muted">Please go back and try again.</p>
+    <div class="pay-meta">
+      {% if refid %}
+      <div class="meta-row">
+        <span class="meta-label">Reference</span>
+        <code id="refid" class="meta-value">{{ refid }}</code>
+        <button class="copy-btn" type="button" data-copy-target="#refid" title="Copy reference">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M9 9.5A1.5 1.5 0 0 1 10.5 8h7A1.5 1.5 0 0 1 19 9.5v7A1.5 1.5 0 0 1 17.5 18h-7A1.5 1.5 0 0 1 9 16.5z"
+                  fill="currentColor" opacity=".9"/>
+            <path d="M6.5 6A1.5 1.5 0 0 0 5 7.5v7A1.5 1.5 0 0 0 6.5 16H7V9.5A1.5 1.5 0 0 1 8.5 8H15V7.5A1.5 1.5 0 0 0 13.5 6z"
+                  fill="currentColor" opacity=".35"/>
+          </svg>
+          <span>Copy</span>
+        </button>
+        <span class="pill waiting">Pending</span>
+      </div>
       {% endif %}
-    {% else %}
-      <p class="muted" id="hint">This page will update automatically. You can close it after completion.</p>
-    {% endif %}
 
-    <div id="actions" style="display:none;">
-      <a id="go-success" class="btn" href="#">Continue</a>
+      {% if error %}
+        <p class="error" id="err">{{ error }}</p>
+        {% if can_retry %}
+          <p class="muted">Please go back and try again.</p>
+        {% endif %}
+      {% else %}
+        <p class="muted" id="hint">
+          This page will update automatically. You can safely close it once your payment is confirmed.
+        </p>
+      {% endif %}
+    </div>
+
+    <div class="tips">
+      <div class="tips-title">Heads up</div>
+      <ul class="tips-list">
+        <li>{% if mode == 'momo' %}You may receive a prompt on your phone to approve the payment.{% else %}Do not refresh or navigate away from your bank’s verification page, if opened.{% endif %}</li>
+        <li>If this takes longer than expected, use <strong>Refresh now</strong> below.</li>
+        <li>Keep your reference handy if you need to contact support.</li>
+      </ul>
+    </div>
+
+    <div class="actions">
+      {% if not error and refid %}
+        <button class="btn outline" id="btn-refresh" type="button">Refresh now</button>
+      {% endif %}
+      <div class="spacer"></div>
+      <a class="btn" href="/">Back to home</a>
     </div>
   </div>
+</section>
 
-  {% if refid and not error %}
-  <script>
-    (function(){
-      const ref = "{{ refid }}";
-      const toSuccess = (r) => window.location = "{% url 'payment:payment_success' %}?refid=" + encodeURIComponent(r||ref);
-      const toFailed  = (r,e) => {
-        const url = "{% url 'payment:payment_failed' %}?refid=" + encodeURIComponent(r||ref) + (e ? "&error=" + encodeURIComponent(e) : "");
-        window.location = url;
-      };
+<style>
+  .pay-proc-wrapper{
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --accent: #4f46e5;  /* indigo-600 */
+    --accent-strong: #4338ca;
+    --text: #111827;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --warn-bg: #fff7ed;
+    --warn: #b45309;
 
-      let tries = 0, maxTries = 60; // ~3 minutes at 3s
-      function poll(){
-        fetch("{% url 'payment:kpay_status' refid='REF' %}".replace("REF", ref), {headers: {'X-Requested-With':'fetch'}})
+    background:
+      radial-gradient(900px 420px at -10% -10%, rgba(79,70,229,.08), transparent 65%),
+      radial-gradient(900px 420px at 110% -10%, rgba(16,185,129,.05), transparent 60%),
+      var(--bg);
+    padding: clamp(24px, 6vw, 56px) 20px;
+  }
+  .pay-card{
+    max-width: 860px; margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.06);
+    color: var(--text);
+    overflow: hidden;
+  }
+  .pay-hero{
+    padding: 28px clamp(20px, 5vw, 40px) 12px;
+    display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start;
+  }
+  .pay-icon{
+    grid-row: span 2;
+    background: #eef2ff;           /* indigo-100 */
+    color: var(--accent);
+    border: 1px solid #e0e7ff;     /* indigo-200 */
+    width: 48px; height: 48px; display: grid; place-items: center;
+    border-radius: 12px;
+  }
+  .is-spinning svg{ animation: spin 1s linear infinite; transform-origin: 12px 12px; }
+  @keyframes spin { to{ transform: rotate(360deg); } }
+
+  .pay-hero h1{ margin:0; font-size: clamp(20px, 2.2vw, 26px); }
+  .lead{ margin: 4px 0 0; color: var(--muted); line-height: 1.55; }
+
+  .pay-meta{ padding: 8px clamp(20px, 5vw, 40px) 0; }
+  .meta-row{
+    display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+    padding: 10px 0 12px; border-bottom: 1px dashed var(--line);
+  }
+  .meta-label{ color: var(--muted); font-size: 14px; }
+  .meta-value{
+    background: #f8fafc; border:1px solid var(--line);
+    padding: 6px 10px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .copy-btn{
+    display:inline-flex; align-items:center; gap:6px;
+    background:#f8fafc; color:#334155;
+    border:1px solid var(--line); border-radius:10px;
+    padding:6px 10px; cursor:pointer; transition:.2s ease;
+  }
+  .copy-btn:hover{ background:#eef2f7; }
+  .pill{
+    display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; letter-spacing:.2px;
+  }
+  .pill.waiting{ background:#eef2ff; color:var(--accent-strong); border:1px solid #e0e7ff; }
+
+  .error{
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #fed7aa;   /* orange-200 */
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .muted{ color: var(--muted); }
+
+  .tips{ padding: 18px clamp(20px, 5vw, 40px) 0; }
+  .tips-title{ font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .tips-list{ margin:0; padding-left:18px; color:#374151; line-height:1.6; }
+
+  .actions{
+    padding: 20px clamp(20px, 5vw, 40px) 28px;
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+    border-top:1px solid var(--line); background:#fafbfc;
+  }
+  .actions .spacer{ flex:1 1 auto; }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    padding:10px 14px; color:#111827; text-decoration:none;
+    background:#ffffff; border:1px solid var(--line); border-radius:12px;
+    transition: transform .08s ease, background .2s ease, border-color .2s ease;
+  }
+  .btn:hover{ background:#f8fafc; }
+  .btn:active{ transform: translateY(1px); }
+  .btn.outline{ background:transparent; }
+</style>
+
+{% if refid and not error %}
+<script>
+  (function(){
+    const ref = "{{ refid }}";
+    const statusUrl = "{% url 'payment:kpay_status' refid='REF' %}".replace("REF", ref);
+    const toSuccess = (r) => window.location = "{% url 'payment:payment_success' %}?refid=" + encodeURIComponent(r||ref);
+    const toFailed  = (r,e) => {
+      const url = "{% url 'payment:payment_failed' %}?refid=" + encodeURIComponent(r||ref) + (e ? "&error=" + encodeURIComponent(e) : "");
+      window.location = url;
+    };
+
+    const hint = document.getElementById("hint");
+    const btnRefresh = document.getElementById("btn-refresh");
+
+    let tries = 0, maxTries = 60; // ~3 minutes at 3s
+
+    function doPoll(){
+      fetch(statusUrl, { headers: { 'X-Requested-With': 'fetch' }})
+        .then(r => r.json())
+        .then(j => {
+          if (j.state === "SUCCESS") return toSuccess(j.kpay && (j.kpay.refid || ref));
+          if (j.state === "FAILED")  return toFailed(ref, j.error || (j.kpay && j.kpay.statusdesc) || "Payment failed");
+
+          if (++tries >= maxTries) {
+            if (hint) hint.textContent = "Still pending. You can keep this page open or return to your bookings.";
+            return;
+          }
+          setTimeout(doPoll, 3000);
+        })
+        .catch(() => {
+          if (++tries >= maxTries) return;
+          setTimeout(doPoll, 5000);
+        });
+    }
+
+    if (btnRefresh) {
+      btnRefresh.addEventListener('click', function(){
+        // lightweight manual check that does not affect the automatic cadence
+        fetch(statusUrl, { headers: { 'X-Requested-With': 'fetch' }})
           .then(r => r.json())
           .then(j => {
             if (j.state === "SUCCESS") return toSuccess(j.kpay && (j.kpay.refid || ref));
             if (j.state === "FAILED")  return toFailed(ref, j.error || (j.kpay && j.kpay.statusdesc) || "Payment failed");
-
-            if (++tries >= maxTries) {
-              // Stop polling gracefully
-              document.getElementById("hint").textContent = "Still pending. You can keep this page open or return to your bookings.";
-              return;
+            // else still pending — give a subtle nudge
+            if (hint) {
+              hint.textContent = "Still processing… we’ll keep checking automatically.";
             }
-            setTimeout(poll, 3000);
           })
           .catch(() => {
-            if (++tries >= maxTries) return;
-            setTimeout(poll, 5000);
+            if (hint) hint.textContent = "Network hiccup while checking. We’ll retry shortly.";
           });
-      }
-      poll();
-    })();
-  </script>
-  {% endif %}
-</body>
-</html>
+      }, {passive:true});
+    }
+
+    // copy button
+    const copyBtn = document.querySelector('.copy-btn');
+    if(copyBtn){
+      copyBtn.addEventListener('click', function(){
+        const sel = copyBtn.getAttribute('data-copy-target');
+        const el  = document.querySelector(sel);
+        const text = (el?.textContent || '').trim();
+        if(!text) return;
+        navigator.clipboard?.writeText(text).then(() => {
+          const old = copyBtn.innerHTML;
+          copyBtn.innerHTML = 'Copied!';
+          setTimeout(() => copyBtn.innerHTML = old, 1400);
+        });
+      }, {passive:true});
+    }
+
+    // kick off polling
+    doPoll();
+  })();
+</script>
+{% endif %}
+{% endblock content %}
