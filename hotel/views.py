@@ -179,6 +179,18 @@ def hotelRooms(request, hotel_id):
     return render(request, 'pages/hotels/rooms/index.html', context)
 
 def roomDetails(request, hotel_id, room_id):
+    """
+    Room details + booking + review.
+
+    Booking POST respects the same fields as the car flow:
+      - pmethod_choice: 'cc' or 'momo'
+      - momo_msisdn: optional; validated/normalized if 'momo'
+      - pay_amount_rwf: browser-computed RWF integer forwarded to payment
+    """
+    from urllib.parse import urlencode
+    from django.conf import settings
+    from payment.utils import validate_and_normalize_momo
+
     site_settings = Setting.objects.first()
     hotel = get_object_or_404(Hotel, id=hotel_id)
     room = get_object_or_404(HotelRoom, id=room_id, hotel=hotel)
@@ -233,35 +245,51 @@ def roomDetails(request, hotel_id, room_id):
                     booking.total_price = nights * room.price_per_night
                     booking.save()
 
-                    # Decide payment method
-                    raw_phone = getattr(request.user, "phone_number", "") or ""
-                    normalized = normalize_msisdn(raw_phone)
-                    use_momo = looks_like_rw_momo(normalized)
-
-                    if use_momo:
-                        if normalized and normalized != raw_phone:
-                            try:
-                                request.user.phone_number = normalized
-                                request.user.save(update_fields=["phone_number"])
-                            except Exception:
-                                pass
-                        pmethod = "momo"
-                        messages.info(
-                            request,
-                            "We recognized a valid Rwanda mobile number on your profile and will use Mobile Money. "
-                            "Your number was normalized to international format (2507…)."
-                        )
-                    else:
-                        pmethod = "cc"
-                        messages.info(
-                            request,
-                            "No valid Rwanda MTN/Airtel number found on your profile, so we’ll route you to secure card checkout. "
-                            "To use Mobile Money next time, add a number starting with 078, 079, 072, or 073 in your profile."
-                        )
-
+                    # Create internal payment reference
                     refid = str(uuid.uuid4()).replace("-", "")
                     RoomPayment.objects.create(booking=booking, refid=refid, status='pending')
                     request.session['recent_refid'] = refid
+
+                    # Respect the same payment fields used on the car booking form
+                    pmethod_choice = (request.POST.get("pmethod_choice") or "cc").lower()
+                    msisdn_post = (request.POST.get("momo_msisdn") or "").strip()
+                    pay_amount_rwf = (request.POST.get("pay_amount_rwf") or "").strip()
+
+                    query = {"method": pmethod_choice}
+
+                    if pmethod_choice == "momo":
+                        ok, normalized, err = validate_and_normalize_momo(msisdn_post)
+                        if not ok:
+                            messages.error(request, err or "Please provide a valid Rwanda Mobile Money number (078/079/072/073).")
+                            context = {
+                                'settings': site_settings,
+                                'room': room,
+                                'hotel': hotel,
+                                'images': images,
+                                'amenities': amenities,
+                                'reviews': reviews,
+                                'average_rating': round(average_rating, 1),
+                                'similar_rooms': similar_rooms,
+                                'review_form': review_form,
+                                'booking_form': booking_form,
+                                'refid': recent_refid,
+                            }
+                            return render(request, 'pages/hotels/rooms/show.html', context)
+
+                        query["msisdn"] = normalized
+
+                        # Optionally persist normalized phone on profile (non-blocking)
+                        try:
+                            if getattr(request.user, "phone_number", "") != normalized:
+                                request.user.phone_number = normalized
+                                request.user.save(update_fields=["phone_number"])
+                        except Exception:
+                            pass
+
+                    # Forward browser-computed RWF amount
+                    amt_digits = "".join(ch for ch in pay_amount_rwf if ch.isdigit())
+                    if amt_digits and int(amt_digits) > 0:
+                        query["pay_amount_rwf"] = amt_digits
 
                     # Emails
                     user_subject = "Your Room Booking Has Been Received"
@@ -277,7 +305,10 @@ def roomDetails(request, hotel_id, room_id):
                     send_mail(admin_subject, '', settings.EMAIL_HOST_USER, [settings.EMAIL_HOST_USER], html_message=admin_message)
 
                     messages.success(request, f"Booking confirmed for {nights} night(s)! Proceed to payment.")
-                    return redirect(f"{reverse('payment:payRoomBooking', kwargs={'refid': refid})}?method={pmethod}")
+
+                    # Redirect to payment with method + (optional) msisdn + pay_amount_rwf
+                    pay_url = reverse('payment:payRoomBooking', kwargs={'refid': refid})
+                    return redirect(f"{pay_url}?{urlencode(query)}")
 
     context = {
         'settings': site_settings,
