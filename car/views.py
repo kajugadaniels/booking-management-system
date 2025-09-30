@@ -107,8 +107,9 @@ def carDetails(request, id):
     - Accepts payment method selection from the booking form:
       * pmethod_choice: 'cc' or 'momo'
       * momo_msisdn: optional, validated when pmethod_choice == 'momo'
+      * pay_amount_rwf: browser-computed integer (preferred by payment view)
     - On valid booking, creates a CarPayment and redirects to the payment step
-      with the chosen method (and msisdn if MoMo).
+      with the chosen method, optional msisdn, and pay_amount_rwf.
     """
     # Local imports keep this function self-contained even if module imports lag behind.
     from urllib.parse import urlencode
@@ -187,6 +188,7 @@ def carDetails(request, id):
                     # Read method + optional msisdn from the form (set by the booking widget JS)
                     pmethod_choice = (request.POST.get("pmethod_choice") or "cc").lower()
                     msisdn_post = (request.POST.get("momo_msisdn") or "").strip()
+                    pay_amount_rwf = (request.POST.get("pay_amount_rwf") or "").strip()
 
                     # Build query for the payment step
                     query = {"method": pmethod_choice}
@@ -221,6 +223,11 @@ def carDetails(request, id):
                         except Exception:
                             pass  # don't break booking if saving profile fails
 
+                    # Forward browser-computed RWF amount if present and valid
+                    amt_digits = "".join(ch for ch in pay_amount_rwf if ch.isdigit())
+                    if amt_digits and int(amt_digits) > 0:
+                        query["pay_amount_rwf"] = amt_digits
+
                     # Emails
                     user_subject = "Your Car Booking Has Been Received"
                     user_message = render_to_string('emails/user_car_booking_confirmation.html', {
@@ -236,9 +243,10 @@ def carDetails(request, id):
 
                     messages.success(request, f"Booking created for {days} day(s). Proceed to payment.")
 
-                    # Redirect to payment with the chosen method (+ msisdn if MoMo)
+                    # Redirect to payment with the chosen method (+ msisdn/pay_amount_rwf if present)
                     pay_url = reverse('payment:payCarBooking', kwargs={'refid': refid})
-                    return redirect(f"{pay_url}?{urlencode(query)}")
+                    from urllib.parse import urlencode as _urlencode
+                    return redirect(f"{pay_url}?{_urlencode(query)}")
 
     # ---- Render page ----
     context = {
