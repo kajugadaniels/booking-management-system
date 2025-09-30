@@ -160,13 +160,27 @@ jobs:
             dcompose version || true
             dcompose -f docker-compose.prod.yml config >/dev/null
 
-            # Stop legacy bare-metal Gunicorn if present
-            sudo systemctl disable --now pluto-gunicorn || true
+            # Determine if we have root (either real root or passwordless sudo)
+            SUDO=""
+            if [ "$(id -u)" -eq 0 ]; then
+              SUDO=""
+              echo "Running as root."
+            elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+              SUDO="sudo -n"
+              echo "Passwordless sudo available."
+            else
+              echo "WARN: No root or passwordless sudo; will skip systemd/nginx steps."
+            fi
 
-            # Install/enable nginx vhost if we uploaded it
-            if [ -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" ]; then
-              sudo mv -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" /etc/nginx/sites-available/pluto.conf
-              sudo ln -sf /etc/nginx/sites-available/pluto.conf /etc/nginx/sites-enabled/pluto.conf
+            # Stop legacy bare-metal Gunicorn if possible
+            if [ -n "$SUDO" ] || [ "$(id -u)" -eq 0 ]; then
+              $SUDO systemctl disable --now pluto-gunicorn || true
+            fi
+
+            # Install/enable nginx vhost if we uploaded it and we have privileges
+            if [ -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" ] && { [ -n "$SUDO" ] || [ "$(id -u)" -eq 0 ]; }; then
+              $SUDO mv -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" /etc/nginx/sites-available/pluto.conf
+              $SUDO ln -sf /etc/nginx/sites-available/pluto.conf /etc/nginx/sites-enabled/pluto.conf
             fi
 
             # Robust GHCR login: try --password-stdin, then -p (older docker/podman)
@@ -192,9 +206,13 @@ jobs:
             done
             set -x
 
-            # Test & reload Nginx
-            sudo nginx -t
-            sudo systemctl reload nginx || sudo systemctl restart nginx
+            # Nginx test & reload, only if we have privileges and nginx exists
+            if { [ -n "$SUDO" ] || [ "$(id -u)" -eq 0 ]; } && command -v nginx >/dev/null 2>&1; then
+              $SUDO nginx -t
+              $SUDO systemctl reload nginx || $SUDO systemctl restart nginx || true
+            else
+              echo "Skipping nginx reload (no privileges or nginx not installed)."
+            fi
 
             docker image prune -f || true
             echo "Deploy complete."
