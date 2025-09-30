@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check deploy inputs
+      - name: Check *** inputs
         shell: bash
         run: |
           test -n "${{ secrets.SERVER_HOST }}" || (echo "SERVER_HOST missing" && exit 1)
@@ -102,19 +102,32 @@ jobs:
             set -Eeuo pipefail
             mkdir -p "${{ secrets.PROJECT_DIR }}"
             mkdir -p "${{ secrets.PROJECT_DIR }}/staticfiles" "${{ secrets.PROJECT_DIR }}/media" "${{ secrets.PROJECT_DIR }}/tmp"
-            echo "Project base: ${{ secrets.PROJECT_DIR }}"
+            mkdir -p "${{ secrets.PROJECT_DIR }}/deploy/nginx"
 
-      - name: SCP – upload compose and nginx vhost
+      # Upload compose file (always exists)
+      - name: SCP – upload compose
         uses: appleboy/scp-action@v0.1.7
         with:
           host:     ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           port:     ${{ secrets.SERVER_SSH_PORT }}
           key:      ${{ secrets.SERVER_SSH_KEY }}
-          source: |
-            docker-compose.prod.yml
-            deploy/nginx/pluto.conf
+          source: "docker-compose.prod.yml"
           target: "${{ secrets.PROJECT_DIR }}/"
+          overwrite: true
+          strip_components: 0
+
+      # Upload vhost only if it exists in the repo
+      - name: SCP – upload nginx vhost (optional)
+        if: ${{ hashFiles('deploy/nginx/pluto.conf') != '' }}
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host:     ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          port:     ${{ secrets.SERVER_SSH_PORT }}
+          key:      ${{ secrets.SERVER_SSH_KEY }}
+          source: "deploy/nginx/pluto.conf"
+          target: "${{ secrets.PROJECT_DIR }}/deploy/nginx/"
           overwrite: true
           strip_components: 0
 
@@ -136,27 +149,26 @@ jobs:
             sed -i 's/\r$//' docker-compose.prod.yml
             expand -t 2 docker-compose.prod.yml > .compose.tmp && mv .compose.tmp docker-compose.prod.yml
 
-            # Make sure Docker is alive
             docker info >/dev/null
-
-            # Validate compose file
             docker compose -f docker-compose.prod.yml config >/dev/null
 
-            # Stop legacy bare-metal Gunicorn (if it was running)
+            # Stop legacy bare-metal Gunicorn if present
             sudo systemctl disable --now pluto-gunicorn || true
 
-            # Enable Nginx vhost that points to Docker on 127.0.0.1:18000
-            sudo mv -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" /etc/nginx/sites-available/pluto.conf
-            sudo ln -sf /etc/nginx/sites-available/pluto.conf /etc/nginx/sites-enabled/pluto.conf
-            # (optional) remove any old socket-based config
-            # sudo rm -f /etc/nginx/sites-enabled/pluto-socket.conf || true
+            # If a new vhost was uploaded, enable it
+            if [ -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" ]; then
+              sudo mv -f "${{ secrets.PROJECT_DIR }}/deploy/nginx/pluto.conf" /etc/nginx/sites-available/pluto.conf
+              sudo ln -sf /etc/nginx/sites-available/pluto.conf /etc/nginx/sites-enabled/pluto.conf
+            else
+              echo "No deploy/nginx/pluto.conf uploaded; keeping existing Nginx config."
+            fi
 
-            # Pull fresh app image & recreate container
+            # Pull fresh image & recreate container
             echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
 
-            # Wait for container health & app readiness
+            # Wait for health
             set +x
             echo "Waiting for app health..."
             for i in {1..30}; do
@@ -170,12 +182,9 @@ jobs:
 
             # Test & reload Nginx
             sudo nginx -t
-            sudo systemctl reload nginx
+            sudo systemctl reload nginx || sudo systemctl restart nginx
 
-            # Optional cleanup
-            docker image prune -f
-
-            set +x
+            docker image prune -f || true
             echo "Deploy complete."
 
       - name: SSH – show running image digest (debug)
@@ -183,12 +192,11 @@ jobs:
         with:
           host:     ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
-          port:     ${{ secrets.SERVER_SSH_PORT }}
+          port:     ${{ secrets.Server_SSH_PORT }}
           key:      ${{ secrets.SERVER_SSH_KEY }}
           script_stop: true
           script: |
             set -e
             cd "${{ secrets.PROJECT_DIR }}"
             docker compose -f docker-compose.prod.yml ps
-            echo "Image in use:"
             docker compose -f docker-compose.prod.yml images
