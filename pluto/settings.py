@@ -227,3 +227,5 @@ KPAY_REDIRECT_URL = os.getenv("KPAY_REDIRECT_URL", f"{SITE_URL}/payment/kpay/red
 # Request timeouts
 KPAY_CONNECT_TIMEOUT = float(os.getenv("KPAY_CONNECT_TIMEOUT", "5"))
 KPAY_READ_TIMEOUT = float(os.getenv("KPAY_READ_TIMEOUT", "20"))
+
+USD_RWF_RATE = float(os.getenv("USD_RWF_RATE", "1400"))
