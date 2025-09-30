@@ -5,16 +5,15 @@
   <div class="pay-card">
     <div class="pay-hero">
       <div class="pay-icon" aria-hidden="true">
-        <!-- warning/close icon -->
+        <!-- warning icon -->
         <svg viewBox="0 0 24 24" width="28" height="28" fill="none">
-          <circle cx="12" cy="12" r="11" stroke="currentColor" stroke-width="1.5" opacity=".25"/>
+          <circle cx="12" cy="12" r="11" stroke="currentColor" stroke-width="1.5" opacity=".35"/>
           <path d="M12 7v6m0 4h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
       </div>
-      <h1>Payment didn’t go through</h1>
+      <h1>We couldn’t complete your payment</h1>
       <p class="lead">
-        We couldn’t complete your payment right now. Your booking is still saved —
-        you can try again in a moment.
+        Your booking is still saved. You can try again now or choose a different method.
       </p>
     </div>
 
@@ -44,15 +43,15 @@
     <div class="tips">
       <div class="tips-title">Quick things to check</div>
       <ul class="tips-list">
-        <li>For Mobile Money, confirm you approved the prompt and have sufficient balance.</li>
-        <li>For cards, verify card number, expiry, CVV, and that online payments are enabled.</li>
-        <li>Keep a stable internet connection and avoid refreshing during authorization.</li>
+        <li>For Mobile Money, confirm you approved the prompt and have enough balance.</li>
+        <li>For cards, verify number, expiry, CVV, and that online payments are enabled.</li>
+        <li>Avoid refreshing or closing the page during authorization.</li>
       </ul>
     </div>
 
     <div class="actions">
       <button class="btn primary" type="button" onclick="history.back()">Try again</button>
-      <a class="btn muted" href="/">Back home</a>
+      <a class="btn" href="/">Back home</a>
       <div class="spacer"></div>
       <a class="btn outline" href="/cars/">Browse cars</a>
       <a class="btn outline" href="/hotels/">Browse hotels</a>
@@ -63,7 +62,7 @@
       <div class="details-body">
         <div><span class="k">Reference:</span> <code>{{ refid|default:"N/A" }}</code></div>
         <div><span class="k">Message:</span> <code>{{ error|default:"N/A" }}</code></div>
-        <p class="muted">Share this information with our support team if you need help.</p>
+        <p class="muted">Share this with our support team if you need help.</p>
       </div>
     </details>
   </div>
@@ -71,26 +70,25 @@
 
 <style>
   .pay-failed-wrapper{
-    --bg:#0b1020;
-    --card:#0f172a;
-    --accent:#ef4444;
-    --text:#e5e7eb;
-    --muted:#9ca3af;
-    --line: rgba(255,255,255,.06);
-    --ring: 0 10px 30px rgba(0,0,0,.35);
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --accent: #dc2626; /* red-600 */
+    --text: #111827;   /* slate-900 */
+    --muted: #6b7280;  /* gray-500 */
+    --line: #e5e7eb;   /* gray-200 */
     background:
-      radial-gradient(1200px 600px at 10% -10%, rgba(239, 68, 68, .15), transparent 60%),
-      radial-gradient(800px 400px at 110% 0%, rgba(59,130,246,.12), transparent 60%),
+      radial-gradient(900px 420px at 0% -10%, rgba(220,38,38,.08), transparent 65%),
+      radial-gradient(900px 420px at 110% -10%, rgba(59,130,246,.05), transparent 60%),
       var(--bg);
     padding: clamp(24px, 6vw, 56px) 20px;
   }
   .pay-card{
     max-width: 860px;
     margin: 0 auto;
-    background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.02));
+    background: var(--card);
     border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: var(--ring);
+    box-shadow: 0 10px 30px rgba(0,0,0,.06);
     color: var(--text);
     overflow: hidden;
   }
@@ -98,14 +96,14 @@
     padding: 28px clamp(20px, 5vw, 40px) 12px;
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 14px 14px;
+    gap: 14px;
     align-items: start;
   }
   .pay-icon{
     grid-row: span 2;
-    background: rgba(239,68,68,.12);
+    background: #fee2e2;           /* red-100 */
     color: var(--accent);
-    border: 1px solid rgba(239,68,68,.25);
+    border: 1px solid #fecaca;     /* red-200 */
     width: 48px; height: 48px; display: grid; place-items: center;
     border-radius: 12px;
   }
@@ -117,97 +115,93 @@
   .lead{
     margin: 4px 0 0;
     color: var(--muted);
-    line-height: 1.5;
+    line-height: 1.55;
   }
-  .pay-meta{
-    padding: 8px clamp(20px, 5vw, 40px) 0;
-  }
+
+  .pay-meta{ padding: 8px clamp(20px, 5vw, 40px) 0; }
   .meta-row{
     display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
-    padding: 10px 0 6px;
+    padding: 10px 0 12px;
     border-bottom: 1px dashed var(--line);
   }
   .meta-label{ color: var(--muted); font-size: 14px; }
   .meta-value{
-    background: rgba(255,255,255,.05);
+    background: #f8fafc;
     border: 1px solid var(--line);
     padding: 6px 10px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   .copy-btn{
     display: inline-flex; align-items: center; gap: 6px;
-    background: transparent; color: #cbd5e1;
+    background: #f8fafc; color: #334155;
     border: 1px solid var(--line); border-radius: 10px;
     padding: 6px 10px; cursor: pointer;
     transition: .2s ease;
   }
-  .copy-btn:hover{ background: rgba(255,255,255,.06); color: #fff; }
+  .copy-btn:hover{ background: #eef2f7; }
+
   .alert{
     margin-top: 12px;
-    background: rgba(239,68,68,.08);
-    border: 1px solid rgba(239,68,68,.25);
-    color: #fecaca;
+    background: #fef2f2;  /* red-50 */
+    border: 1px solid #fecaca;
+    color: #991b1b;
     padding: 10px 12px; border-radius: 10px; font-size: 14px;
   }
-  .alert strong{ color: #ffe4e6; }
-  .alert-text{ color: #ffd7d7; }
+  .alert strong{ color: #7f1d1d; }
+  .alert-text{ color: #7f1d1d; }
 
   .tips{ padding: 18px clamp(20px, 5vw, 40px) 0; }
   .tips-title{ font-size: 14px; color: var(--muted); margin-bottom: 6px; }
-  .tips-list{ margin: 0; padding-left: 18px; color: #d1d5db; line-height: 1.6; }
+  .tips-list{ margin: 0; padding-left: 18px; color: #374151; line-height: 1.6; }
 
   .actions{
     padding: 20px clamp(20px, 5vw, 40px) 28px;
     display: flex; flex-wrap: wrap; gap: 10px;
     align-items: center; border-top: 1px solid var(--line);
+    background: #fafbfc;
   }
   .actions .spacer{ flex: 1 1 auto; }
 
   .btn{
-    --b: rgba(255,255,255,.08);
     display: inline-flex; align-items: center; justify-content: center;
     gap: 8px;
     padding: 10px 14px;
-    color: #e5e7eb; text-decoration: none;
-    background: var(--b);
+    color: #111827; text-decoration: none;
+    background: #ffffff;
     border: 1px solid var(--line);
     border-radius: 12px;
     transition: transform .08s ease, background .2s ease, border-color .2s ease;
     will-change: transform;
   }
-  .btn:hover{ background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); }
+  .btn:hover{ background: #f8fafc; }
   .btn:active{ transform: translateY(1px); }
 
   .btn.primary{
-    background: linear-gradient(180deg, rgba(239,68,68,.18), rgba(239,68,68,.14));
-    border-color: rgba(239,68,68,.35);
-    color: #fff;
+    background: var(--accent);
+    border-color: #b91c1c;
+    color: #ffffff;
   }
-  .btn.primary:hover{
-    background: linear-gradient(180deg, rgba(239,68,68,.26), rgba(239,68,68,.18));
-    border-color: rgba(239,68,68,.5);
-  }
-  .btn.muted{ color: #cbd5e1; }
+  .btn.primary:hover{ background: #b91c1c; }
   .btn.outline{
     background: transparent;
-    border-color: rgba(148,163,184,.35);
-    color: #cbd5e1;
+    border-color: var(--line);
+    color: #1f2937;
   }
-  .btn.outline:hover{ background: rgba(148,163,184,.1); }
 
   .details{
     margin: 0 clamp(20px, 5vw, 40px) 28px;
     border: 1px dashed var(--line);
     border-radius: 12px;
     overflow: hidden;
+    background: #fff;
   }
   .details > summary{
     list-style: none; cursor: pointer; padding: 10px 12px; outline: none;
-    color: #cbd5e1; background: rgba(255,255,255,.03);
+    color: #334155; background: #f8fafc;
   }
   .details > summary::-webkit-details-marker{ display: none; }
-  .details[open] > summary{ background: rgba(255,255,255,.06); }
+  .details[open] > summary{ background: #eef2f7; }
   .details-body{
-    padding: 10px 12px 14px; color: #e5e7eb; font-size: 14px; line-height: 1.5;
+    padding: 10px 12px 14px; color: #1f2937; font-size: 14px; line-height: 1.55;
   }
   .details .k{ color: var(--muted); margin-right: 6px; }
   .muted{ color: var(--muted); }
