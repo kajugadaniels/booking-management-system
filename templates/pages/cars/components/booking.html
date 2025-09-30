@@ -1,5 +1,12 @@
+{% load static %}
 <div class="inner-column">
-  <form method="POST" class="contact-box-two v2" id="car-booking-form" novalidate>
+  <form
+    method="POST"
+    class="contact-box-two v2"
+    id="car-booking-form"
+    novalidate
+    data-price-per-unit-usd="{{ car.price_per_day }}"
+  >
     {% csrf_token %}
     <span>Price Per Day</span>
     <h3 class="title">${{ car.price_per_day }}</h3>
@@ -38,8 +45,13 @@
     </div>
 
     {% if user.is_authenticated %}
-      <div class="total-price mt-3 mb-2">
+      <div class="total-price mt-3 mb-1">
         <strong>Total Price: $<span id="total-price">0.00</span></strong>
+      </div>
+      <div class="mt-1 mb-2" style="color:#6b7280;">
+        <small>≈ <strong><span id="total-price-rwf">0</span> RWF</strong>
+          <span id="fx-hint"> (rate: 1 USD ≈ <span id="fx-rate">1,400</span> RWF)</span>
+        </small>
       </div>
 
       <!-- Payment method -->
@@ -99,16 +111,18 @@
         <div id="momo-inline-error" class="text-danger small mt-2" style="display:none;"></div>
       </div>
 
-      <!-- Hidden fields that the view will read -->
+      <!-- Hidden fields the server can read later -->
       <input type="hidden" name="pmethod_choice" id="pmethod_choice" value="cc">
       <input type="hidden" name="momo_msisdn" id="momo_msisdn" value="">
+      <input type="hidden" name="pay_amount_usd" id="pay_amount_usd" value="0">
+      <input type="hidden" name="pay_amount_rwf" id="pay_amount_rwf" value="0">
 
       <div class="btn-box mt-3">
         <button type="submit" name="book_car" class="side-btn" id="book-car-btn">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
             <g fill="none">
               <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
-              <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
+              <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
             </g>
           </svg>
           Book Car Now
@@ -120,7 +134,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
             <g fill="none">
               <path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M14 22h-4c-3.771 0-5.657 0-6.828-1.172S2 17.771 2 14v-2c0-3.771 0-5.657 1.172-6.828S6.229 4 10 4h4c3.771 0 5.657 0 6.828 1.172S22 8.229 22 12v2c0 3.771 0 5.657-1.172 6.828c-.653.654-1.528.943-2.828 1.07M7 4V2.5M17 4V2.5M21.5 9H10.75M2 9h3.875" />
-              <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
+              <path fill="currentColor" d="M18 17a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m-5 4a1 1 0 1 1-2 0a1 1 0 0 1 2 0m0-4a1 1 0 1 1-2 0a1 1 0 0 1 2 0" />
             </g>
           </svg>
           Sign In to Book
@@ -129,13 +143,16 @@
     {% endif %}
   </form>
 
+  <!-- Optional: set your live FX rate before the library loads -->
+  <script>window.PLUTO_USD_RWF_RATE = window.PLUTO_USD_RWF_RATE || 1400;</script>
+  <script src="{% static 'js/moneyCalculator.js' %}"></script>
+
   <script>
+    // Existing booking logic unchanged (MoMo validators, etc.)
     document.addEventListener("DOMContentLoaded", function () {
       const form = document.getElementById("car-booking-form");
       const checkInInput = document.getElementById("id_pickup_date");
       const checkOutInput = document.getElementById("id_dropoff_date");
-      const pricePerDay = parseFloat("{{ car.price_per_day }}");
-      const totalPriceDisplay = document.getElementById("total-price");
 
       const methodRadios = document.querySelectorAll('input[name="pay_method_ui"]');
       const momoSection = document.getElementById("momo-section");
@@ -152,35 +169,17 @@
       checkInInput.setAttribute("min", today);
       checkOutInput.setAttribute("min", today);
 
-      function calculateTotal() {
-        const checkIn = new Date(checkInInput.value);
-        const checkOut = new Date(checkOutInput.value);
-        const timeDiff = checkOut - checkIn;
-        const days = timeDiff / (1000 * 60 * 60 * 24);
-        totalPriceDisplay.textContent = days > 0 ? (days * pricePerDay).toFixed(2) : "0.00";
-      }
-
-      checkInInput.addEventListener("change", function () {
-        checkOutInput.setAttribute("min", checkInInput.value);
-        calculateTotal();
-      });
-      checkOutInput.addEventListener("change", calculateTotal);
-
-      // ---- Phone helpers (mirror server logic) ----
       function normalizeMsisdn(raw) {
         const digits = (raw || '').replace(/\D+/g, '');
         if (!digits) return '';
-        if (digits.startsWith('250')) return digits;       // already intl
-        if (digits.startsWith('07')) return '250' + digits; // local -> intl
-        return digits; // let server reject odd formats like 7xxxxxxx
+        if (digits.startsWith('250')) return digits;
+        if (digits.startsWith('07')) return '250' + digits;
+        return digits;
       }
-
       function looksLikeRwMomo(msisdn) {
-        // Must be 12 digits & start with allowed Rwanda MoMo prefixes
         return /^2507(2|3|8|9)\d{7}$/.test(msisdn);
       }
 
-      // Show/hide MoMo UI
       function refreshMethodUI() {
         const chosen = document.querySelector('input[name="pay_method_ui"]:checked')?.value || "cc";
         momoSection.style.display = chosen === "momo" ? "block" : "none";
@@ -189,21 +188,15 @@
       methodRadios.forEach(r => r.addEventListener("change", refreshMethodUI));
       refreshMethodUI();
 
-      // If user chooses to enter new number, show input
       function refreshProfileChoice() {
         const useProfile = document.querySelector('input[name="use_profile_msisdn"]:checked')?.value || "no";
         momoInlineError.style.display = 'none';
         momoInlineError.textContent = '';
-        if (useProfile === "yes") {
-          momoInputWrapper.style.display = "none";
-        } else {
-          momoInputWrapper.style.display = "block";
-        }
+        momoInputWrapper.style.display = useProfile === "yes" ? "none" : "block";
       }
       useProfileRadios.forEach(r => r.addEventListener("change", refreshProfileChoice));
       refreshProfileChoice();
 
-      // Final guard before submit
       form.addEventListener("submit", function (e) {
         const method = document.querySelector('input[name="pay_method_ui"]:checked')?.value || "cc";
         hiddenMethod.value = method;
@@ -234,7 +227,7 @@
           hiddenMsisdn.value = "";
         }
 
-        // Let the form submit normally
+        // MoneyCalc already filled #pay_amount_rwf/#pay_amount_usd
         return true;
       });
     });
