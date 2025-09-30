@@ -18,10 +18,10 @@ def _env_bool(name: str, default: bool = False) -> bool:
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-5_i%@9rq^#@p8)2#qx0#401ofqe=(6h5&uzf57@zo92uyv%@d_')
 
 # Respect .env DEBUG=0/1
-DEBUG = _env_bool('DEBUG', False)
+DEBUG = True
 
 # Hosts / CSRF
-ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
+ALLOWED_HOSTS = ['*']
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
 # Application definition
@@ -83,16 +83,16 @@ TEMPLATES = [
 WSGI_APPLICATION = 'pluto.wsgi.application'
 
 # Database (Postgres via .env)
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv("POSTGRES_DB", ""),
-        'USER': os.getenv("POSTGRES_USER", ""),
-        'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
-        'HOST': os.getenv("POSTGRES_HOST", ""),
-        'PORT': os.getenv("POSTGRES_PORT", ""),
-    }
-}
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': os.getenv("POSTGRES_DB", ""),
+#         'USER': os.getenv("POSTGRES_USER", ""),
+#         'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
+#         'HOST': os.getenv("POSTGRES_HOST", ""),
+#         'PORT': os.getenv("POSTGRES_PORT", ""),
+#     }
+# }
 
 # DATABASES = {
 #     "default": {
@@ -104,6 +104,13 @@ DATABASES = {
 #         "PORT": os.getenv("MYSQL_PORT", "3306"),
 #     }
 # }
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
+    }
+}
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
