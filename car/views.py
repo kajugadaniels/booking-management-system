@@ -168,7 +168,7 @@ def carDetails(request, id):
                     # --- Fallback server-side conversion if needed
                     if client_rwf <= 0:
                         usd_total = float(days) * float(car.price_per_day)
-                        rate = float(getattr(settings, "USD_RWF_RATE", 1400))
+                        rate = float(getattr(settings, "USD_RWF_RATE", 1450))
                         client_rwf = int(round(usd_total * rate))
 
                     # Persist **RWF** in booking.total_price

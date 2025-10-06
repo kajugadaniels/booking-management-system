@@ -9,7 +9,7 @@
    - FX rate:
        1) form.dataset.usdRwfRate
        2) window.PLUTO_USD_RWF_RATE
-       3) 1400 (default)
+       3) 1450 (default)
    - Updates:
        #total-price           (USD, xx.xx)
        #total-price-rwf       (RWF, integer, formatted)
@@ -57,7 +57,7 @@
         let rate =
             Number(form.dataset.usdRwfRate || "0") ||
             Number(w.PLUTO_USD_RWF_RATE || "0") ||
-            1400;
+            1450;
 
         // targets
         const usdEl = d.getElementById("total-price");

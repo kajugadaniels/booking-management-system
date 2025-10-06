@@ -219,9 +219,9 @@ def _resolve_amount_rwf(request, *, usd_amount: float) -> int:
         usd = 0.0
 
     try:
-        rate = float(getattr(settings, "USD_RWF_RATE", 1400))
+        rate = float(getattr(settings, "USD_RWF_RATE", 1450))
     except Exception:
-        rate = 1400.0
+        rate = 1450.0
 
     rwf = int(round(usd * rate))
     return max(rwf, 0)
