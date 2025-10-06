@@ -78,65 +78,63 @@ def getCars(request):
 @car_owner_required
 def addCar(request):
     """
-    Create a new Car, auto-assigning the logged-in Partner and save features/amenities.
+    Create a new Car, auto-assigning the logged-in Partner,
+    plus dynamic images & features via inline formsets.
     """
     if request.method == 'POST':
         form = CarForm(request.POST, request.FILES)
-        # ensure partner set before clean/save
+        # assign partner so Model.clean() won't see None
         form.instance.partner = request.user
 
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    car = form.save(commit=False)
-                    car.partner = request.user
-                    car.save()
+        img_fs = CarImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
+        feat_fs = CarFeatureFormSet(request.POST, instance=form.instance, prefix='features')
 
-                    # Save amenities/features selected
-                    selected_features = form.cleaned_data.get('features') or []
-                    if selected_features:
-                        CarFeature.objects.bulk_create([
-                            CarFeature(car=car, feature=f) for f in selected_features
-                        ], ignore_conflicts=True)
+        if form.is_valid() and feat_fs.is_valid():
+            car = form.save()
+            feat_fs.instance = car
+            feat_fs.save()
 
-                    # Handle base64 images added by Dropzone
-                    for name, value in request.POST.items():
-                        if name.startswith('images-') and name.endswith('-base64'):
-                            try:
-                                if ';base64,' not in value:
-                                    continue
-                                fmt, imgstr = value.split(';base64,')
-                                ext = fmt.split('/')[-1].strip().lower()
-                                if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                                    messages.warning(request, f"Unsupported image type: {ext}")
-                                    continue
+            # Handle base64 images from hidden inputs
+            for name, value in request.POST.items():
+                if name.startswith('images-') and name.endswith('-base64'):
+                    try:
+                        if ';base64,' not in value:
+                            continue  # Skip if not a valid base64 format
 
-                                decoded = base64.b64decode(imgstr)
-                                img_io = io.BytesIO(decoded)
-                                img_io.seek(0)
-                                Image.open(img_io).verify()
+                        format, imgstr = value.split(';base64,')
+                        ext = format.split('/')[-1].strip().lower()
 
-                                img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
-                                CarImage.objects.create(car=car, image=img_data)
+                        # Optional: restrict allowed types
+                        if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                            continue
 
-                            except Exception as e:
-                                messages.warning(request, f"Skipped an invalid image: {e}")
+                        decoded = base64.b64decode(imgstr)
+                        # Validate image before saving using PIL
+                        img_io = io.BytesIO(decoded)
+                        img_io.seek(0)
+                        Image.open(img_io).verify()  # Raises if invalid
 
-                    messages.success(request, "Car created successfully with features and images.")
-                    return redirect('carPartner:getCars')
+                        # Recreate the ContentFile for saving
+                        img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
+                        CarImage.objects.create(car=car, image=img_data)
 
-            except Exception as e:
-                # Catch anything unexpected to show a detailed message
-                messages.error(request, f"Could not create car: {e}")
+                    except Exception as e:
+                        print(f"⚠️ Skipping invalid image: {e}")
+                        continue
+
+            messages.success(request, "Car created successfully!")
+            return redirect('carPartner:getCars')
         else:
-            # Show detailed field-wise errors in one toast and inline (template will render inline)
-            for field, errs in form.errors.items():
-                messages.error(request, f"{field}: {', '.join(errs)}")
+            messages.error(request, "Please correct the errors below.")
     else:
         form = CarForm()
+        img_fs = CarImageFormSet(prefix='images')
+        feat_fs = CarFeatureFormSet(prefix='features')
 
     context = {
         'form': form,
+        'image_formset': img_fs,
+        'feature_formset': feat_fs,
     }
 
     return render(request, 'partners/pages/car/cars/create.html', context)
@@ -181,70 +179,67 @@ def showCar(request, car_id):
 @car_owner_required
 def editCar(request, car_id):
     """
-    Edit an existing car; update features and images, delete removed images.
+    Edit an existing car, including images and features.
     """
     car = get_object_or_404(Car, pk=car_id, partner=request.user)
 
     if request.method == 'POST':
         form = CarForm(request.POST, request.FILES, instance=car)
+        img_fs = CarImageFormSet(request.POST, request.FILES, instance=car, prefix='images')
+        feat_fs = CarFeatureFormSet(request.POST, instance=car, prefix='features')
 
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    car = form.save()
+        if form.is_valid() and feat_fs.is_valid():
+            car = form.save()
+            feat_fs.save()
 
-                    # Replace amenities/features
-                    CarFeature.objects.filter(car=car).delete()
-                    selected_features = form.cleaned_data.get('features') or []
-                    if selected_features:
-                        CarFeature.objects.bulk_create([
-                            CarFeature(car=car, feature=f) for f in selected_features
-                        ], ignore_conflicts=True)
+            # ✅ Delete any manually removed existing images
+            to_delete = request.POST.getlist('deleted_images[]')
+            if to_delete:
+                CarImage.objects.filter(id__in=to_delete, car=car).delete()
 
-                    # Delete any existing images flagged by UI (hidden input named deleted_images[])
-                    to_delete = request.POST.getlist('deleted_images[]')
-                    if to_delete:
-                        CarImage.objects.filter(id__in=to_delete, car=car).delete()
+            # ✅ Add new base64 images
+            for name, value in request.POST.items():
+                if name.startswith('images-') and name.endswith('-base64'):
+                    try:
+                        if ';base64,' not in value:
+                            continue
+                        format, imgstr = value.split(';base64,')
+                        ext = format.split('/')[-1].strip().lower()
+                        if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                            continue
 
-                    # Add any newly uploaded base64 images
-                    for name, value in request.POST.items():
-                        if name.startswith('images-') and name.endswith('-base64'):
-                            try:
-                                if ';base64,' not in value:
-                                    continue
-                                fmt, imgstr = value.split(';base64,')
-                                ext = fmt.split('/')[-1].strip().lower()
-                                if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                                    messages.warning(request, f"Unsupported image type: {ext}")
-                                    continue
+                        decoded = base64.b64decode(imgstr)
+                        img_io = io.BytesIO(decoded)
+                        img_io.seek(0)
+                        Image.open(img_io).verify()
 
-                                decoded = base64.b64decode(imgstr)
-                                img_io = io.BytesIO(decoded)
-                                img_io.seek(0)
-                                Image.open(img_io).verify()
+                        img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
+                        CarImage.objects.create(car=car, image=img_data)
 
-                                img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
-                                CarImage.objects.create(car=car, image=img_data)
+                    except Exception as e:
+                        print(f"⚠️ Skipping invalid image: {e}")
+                        continue
 
-                            except Exception as e:
-                                messages.warning(request, f"Skipped an invalid image: {e}")
-
-                    messages.success(request, "Car updated successfully.")
-                    return redirect('carPartner:getCars')
-
-            except Exception as e:
-                messages.error(request, f"Could not update car: {e}")
+            messages.success(request, "Car updated successfully!")
+            return redirect('carPartner:getCars')
         else:
-            for field, errs in form.errors.items():
-                messages.error(request, f"{field}: {', '.join(errs)}")
-
+            messages.error(request, "Please correct the errors below.")
     else:
         form = CarForm(instance=car)
+        img_fs = CarImageFormSet(instance=car, prefix='images')
+        feat_fs = CarFeatureFormSet(instance=car, prefix='features')
 
-    # We no longer pass feature/image formsets; form.features initial handles amenities
+    # 🔁 Get selected feature IDs for checkbox rendering
+    selected_feature_ids = set(car.carfeature_set.values_list('feature_id', flat=True))
+    all_features = CarFeature._meta.get_field('feature').related_model.objects.all()
+
     context = {
         'car': car,
         'form': form,
+        'image_formset': img_fs,
+        'feature_formset': feat_fs,
+        'all_features': all_features,
+        'selected_feature_ids': selected_feature_ids,
         'existing_images': car.images.all(),
     }
 
