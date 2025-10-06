@@ -4,69 +4,110 @@
 {% block content %}
 <div class="container-fluid mt-4">
   <h3 class="mb-4">Add New Car</h3>
-  <form method="post" enctype="multipart/form-data">
+
+  {# 🔴 Top-level error summary if any #}
+  {% if form.errors %}
+    <div class="alert alert-danger">
+      <strong>There were problems with your submission:</strong>
+      <ul class="mb-0">
+        {% for field, errors in form.errors.items %}
+          <li><strong>{{ form[field].label|default:field }}:</strong> {{ errors|striptags }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
-    
+
     <!-- 🚘 Car Details -->
     <div class="card p-4 mb-4">
       <h5>Basic Car Information</h5>
       <div class="row g-3">
+
         {% for field in form %}
-          {% if field.name == "description" %}
-            <div class="col-md-12">
-              <label class="form-label">{{ field.label }}</label>
-              {{ field }}
-              {% if field.errors %}
-                <div class="text-danger small">{{ field.errors|striptags }}</div>
-              {% endif %}
-            </div>
-          {% elif field.name == "body" or field.name == "engine_capacity" or field.name == "mileage" or field.name == "price_per_day" %}
-            <div class="col-md-3">
-              <label class="form-label">{{ field.label }}</label>
-              {{ field }}
-              {% if field.errors %}
-                <div class="text-danger small">{{ field.errors|striptags }}</div>
-              {% endif %}
-            </div>
-          {% else %}
-            <div class="col-md-4">
-              <label class="form-label">{{ field.label }}</label>
-              {{ field }}
-              {% if field.errors %}
-                <div class="text-danger small">{{ field.errors|striptags }}</div>
-              {% endif %}
-            </div>
+          {% if field.name != "features" %}
+            {% if field.name == "description" %}
+              <div class="col-md-12">
+                <label class="form-label d-flex align-items-center">
+                  {{ field.label }}
+                  <span class="ms-2 small badge rounded-pill bg-secondary optional-badge" data-for="{{ field.id_for_label }}">Optional</span>
+                  {% if field.field.required %}
+                    <span class="ms-2 small text-danger required-flag" data-for="{{ field.id_for_label }}">Required</span>
+                  {% endif %}
+                </label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+                {% endif %}
+              </div>
+            {% elif field.name == "body" or field.name == "engine_capacity" or field.name == "mileage" or field.name == "price_per_day" %}
+              <div class="col-md-3">
+                <label class="form-label d-flex align-items-center">
+                  {{ field.label }}
+                  {% if not field.field.required %}
+                    <span class="ms-2 small badge rounded-pill bg-secondary optional-badge" data-for="{{ field.id_for_label }}">Optional</span>
+                  {% endif %}
+                  {% if field.field.required %}
+                    <span class="ms-2 small text-danger required-flag" data-for="{{ field.id_for_label }}">Required</span>
+                  {% endif %}
+                </label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+                {% endif %}
+              </div>
+            {% else %}
+              <div class="col-md-4">
+                <label class="form-label d-flex align-items-center">
+                  {{ field.label }}
+                  {% if not field.field.required %}
+                    <span class="ms-2 small badge rounded-pill bg-secondary optional-badge" data-for="{{ field.id_for_label }}">Optional</span>
+                  {% endif %}
+                  {% if field.field.required %}
+                    <span class="ms-2 small text-danger required-flag" data-for="{{ field.id_for_label }}">Required</span>
+                  {% endif %}
+                </label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+                {% endif %}
+              </div>
+            {% endif %}
           {% endif %}
         {% endfor %}
+
       </div>
     </div>
 
-    <!-- 🔧 Features -->
+    <!-- 🔧 Features / Amenities -->
     <div class="card p-4 mb-4">
-      <h5>Select Features</h5>
-      {{ feature_formset.management_form }}
+      <h5 class="mb-3">Select Amenities</h5>
+
       <div class="row g-2">
-        {% for feature in feature_formset.empty_form.fields.feature.queryset %}
+        {# Render the ModelMultipleChoiceField checkboxes in a grid #}
+        {% for checkbox in form.features %}
           <div class="col-md-3">
             <label class="form-check-label d-flex align-items-center">
-              <input type="checkbox" name="features-{{ forloop.counter0 }}-feature" value="{{ feature.id }}" class="form-check-input me-2">
-              {{ feature.name }}
+              {{ checkbox.tag }}
+              <span class="ms-2">{{ checkbox.choice_label }}</span>
             </label>
           </div>
+        {% empty %}
+          <p class="text-muted">No amenities available.</p>
         {% endfor %}
       </div>
-      <input type="hidden" name="features-TOTAL_FORMS" value="{{ feature_formset.total_form_count }}">
-      <input type="hidden" name="features-INITIAL_FORMS" value="0">
-      <input type="hidden" name="features-MIN_NUM_FORMS" value="0">
-      <input type="hidden" name="features-MAX_NUM_FORMS" value="1000">
+
+      {% if form.features.errors %}
+        <div class="text-danger small mt-2">{{ form.features.errors|striptags }}</div>
+      {% endif %}
+      <div class="small text-muted mt-2">Amenities are optional.</div>
     </div>
 
     <!-- 🖼️ Image Upload -->
     <div class="card p-4 mb-4">
       <h5>Upload Car Images</h5>
-      {{ image_formset.management_form }}
       <div class="dropzone" id="carImageDropzone"></div>
-
       <!-- Will be filled by JS -->
       <div id="image-input-container" style="display: none;"></div>
     </div>
@@ -91,10 +132,41 @@
 </script>
 
 <script>
+  // Required/Optional badge logic: show "Required" until filled; always show "Optional" for optional fields.
+  function toggleRequiredBadge(input) {
+    const id = input.getAttribute('id');
+    if (!id) return;
+    const req = document.querySelector(`.required-flag[data-for="${id}"]`);
+    if (!req) return;
+
+    // determine "filled"
+    let filled = false;
+    if (input.type === 'checkbox' || input.type === 'radio') {
+      filled = input.checked;
+    } else if (input.tagName.toLowerCase() === 'select') {
+      filled = input.value !== '' && input.value !== null;
+    } else {
+      filled = (input.value || '').trim().length > 0;
+    }
+    req.style.display = filled ? 'none' : '';
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const inputs = document.querySelectorAll('input, select, textarea');
+    inputs.forEach((el) => {
+      // initial toggle
+      toggleRequiredBadge(el);
+      // live toggle
+      el.addEventListener('input', () => toggleRequiredBadge(el));
+      el.addEventListener('change', () => toggleRequiredBadge(el));
+    });
+  });
+
+  // Dropzone config (base64 -> hidden inputs)
   Dropzone.autoDiscover = false;
 
   const dropzone = new Dropzone("#carImageDropzone", {
-    url: "#", // Dummy since we're not uploading via AJAX
+    url: "#", // dummy
     autoProcessQueue: false,
     uploadMultiple: true,
     addRemoveLinks: true,
@@ -107,23 +179,18 @@
         const reader = new FileReader();
         reader.onload = function (event) {
           const base64Data = event.target.result;
-
-          // Create a hidden input with base64 image data
           const inputIndex = document.querySelectorAll('#image-input-container input[type="hidden"]').length;
-
           const input = document.createElement('input');
           input.type = 'hidden';
           input.name = `images-${inputIndex}-base64`;
           input.value = base64Data;
-
           document.getElementById('image-input-container').appendChild(input);
         };
-
         reader.readAsDataURL(file);
       });
 
       this.on("removedfile", function (file) {
-        // Optional: logic to remove from container
+        // Optional: could remove the corresponding hidden input if you map them
       });
     }
   });
