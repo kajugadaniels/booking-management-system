@@ -6,6 +6,7 @@ from hotel.models import *
 from partner.models import *
 from payment.models import *
 from hotelPartner.forms import *
+from django.db import transaction
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.core.paginator import Paginator
@@ -80,58 +81,83 @@ def getHotels(request):
 @hotel_partner_required
 def addHotel(request):
     """
-    Allow logged-in hotel partners to add a new hotel
-    with optional image uploads using base64.
+    Create a hotel:
+      - Basic fields via HotelForm
+      - Images via <input type="file" multiple> (plus base64 fallback)
+      - Detailed error summary
     """
     if request.method == 'POST':
         form = HotelForm(request.POST)
         form.instance.partner = request.user
 
-        image_formset = HotelImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
+        # files + base64 payloads
+        upload_files = request.FILES.getlist('images')
+        base64_payloads = [
+            v for k, v in request.POST.items()
+            if k.startswith('images-') and k.endswith('-base64') and ';base64,' in v
+        ]
 
-        if form.is_valid():
+        form_errors = {}
+        if not form.is_valid():
+            for field_name, errs in form.errors.items():
+                try:
+                    label = form.fields[field_name].label or field_name
+                except Exception:
+                    label = field_name
+                form_errors[label] = [str(e) for e in errs]
+
+            context = {
+                'form': form,
+                'form_errors': form_errors,
+            }
+            messages.error(request, "Please fix the errors below and resubmit.")
+            return render(request, 'partners/pages/hotel/hotels/create.html', context)
+
+        image_errors = []
+        with transaction.atomic():
             hotel = form.save()
-            image_formset.instance = hotel
-            image_formset.save()
 
-            # ✅ Handle base64 images from JS Dropzone
+            # file uploads
+            for f in upload_files:
+                try:
+                    HotelImage.objects.create(hotel=hotel, image=f)
+                except Exception as e:
+                    image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
+
+            # base64 fallback (with optional caption)
             for name, value in request.POST.items():
-                if name.startswith('images-') and name.endswith('-base64'):
-                    try:
-                        if ';base64,' not in value:
-                            continue
-                        format, imgstr = value.split(';base64,')
-                        ext = format.split('/')[-1].strip().lower()
-                        if ext not in ['jpg', 'jpeg', 'png', 'webp']:
-                            continue
+                if not (name.startswith('images-') and name.endswith('-base64') and ';base64,' in value):
+                    continue
+                try:
+                    fmt, imgstr = value.split(';base64,')
+                    ext = (fmt.split('/')[-1] or 'jpg').lower()
+                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                        raise ValueError("Unsupported image type")
 
-                        decoded = base64.b64decode(imgstr)
-                        img_io = io.BytesIO(decoded)
-                        img_io.seek(0)
-                        Image.open(img_io).verify()
+                    decoded = base64.b64decode(imgstr)
+                    img_io = io.BytesIO(decoded)
+                    img_io.seek(0)
+                    Image.open(img_io).verify()
 
-                        img_file = ContentFile(decoded, name=f'hotel_image_{uuid.uuid4()}.{ext}')
-                        caption = request.POST.get(name.replace('-base64', '-caption'), '')
+                    img_data = ContentFile(decoded, name=f'hotel_image_{uuid.uuid4()}.{ext}')
+                    caption = request.POST.get(name.replace('-base64', '-caption'), '')
+                    HotelImage.objects.create(hotel=hotel, image=img_data, caption=caption)
+                except Exception as e:
+                    image_errors.append(str(e))
 
-                        HotelImage.objects.create(hotel=hotel, image=img_file, caption=caption)
-                    except Exception as e:
-                        print(f"⚠️ Invalid image skipped: {e}")
-                        continue
-
-            messages.success(request, "Hotel added successfully.")
-            return redirect('hotelPartner:getHotels')
+        if image_errors:
+            messages.warning(request, "Hotel saved, but some images were skipped: " + "; ".join(image_errors))
         else:
-            messages.error(request, "Please correct the errors below.")
-    else:
-        form = HotelForm()
-        image_formset = HotelImageFormSet(prefix='images')
+            messages.success(request, "Hotel added successfully.")
+        return redirect('hotelPartner:getHotels')
 
-    context = {
-        'form': form,
-        'image_formset': image_formset,
-    }
-
-    return render(request, 'partners/pages/hotel/hotels/create.html', context)
+    # GET
+    form = HotelForm()
+    return render(
+        request,
+        'partners/pages/hotel/hotels/create.html',
+        {'form': form, 'form_errors': {}}
+    )
 
 @hotel_partner_required
 def showHotel(request, hotel_id):
@@ -157,62 +183,104 @@ def showHotel(request, hotel_id):
 @hotel_partner_required
 def editHotel(request, hotel_id):
     """
-    Edit a hotel, update text fields and manage image uploads (including base64 drag & drop).
+    Edit a hotel:
+      - Basic fields via HotelForm
+      - Add new images (file input + base64 fallback)
+      - Delete existing images by IDs (hidden input 'deleted_images')
+      - Detailed error summary
     """
     hotel = get_object_or_404(Hotel, pk=hotel_id, partner=request.user)
 
     if request.method == 'POST':
         form = HotelForm(request.POST, instance=hotel)
-        formset = HotelImageFormSet(request.POST, request.FILES, instance=hotel, prefix='images')
 
-        if form.is_valid() and formset.is_valid():
+        upload_files = request.FILES.getlist('images')
+        base64_payloads = [
+            v for k, v in request.POST.items()
+            if k.startswith('images-') and k.endswith('-base64') and ';base64,' in v
+        ]
+
+        # parse deletions (comma-separated ids)
+        deleted_raw = (request.POST.get('deleted_images', '') or '').strip(',')
+        to_delete_ids = []
+        if deleted_raw:
+            try:
+                to_delete_ids = [int(x) for x in deleted_raw.split(',') if x.strip().isdigit()]
+            except Exception:
+                to_delete_ids = []
+
+        form_errors = {}
+        if not form.is_valid():
+            for field_name, errs in form.errors.items():
+                try:
+                    label = form.fields[field_name].label or field_name
+                except Exception:
+                    label = field_name
+                form_errors[label] = [str(e) for e in errs]
+
+            context = {
+                'hotel': hotel,
+                'form': form,
+                'existing_images': hotel.images.all(),
+                'form_errors': form_errors,
+            }
+            messages.error(request, "Please fix the errors below and resubmit.")
+            return render(request, 'partners/pages/hotel/hotels/edit.html', context)
+
+        image_errors = []
+        with transaction.atomic():
             form.save()
-            formset.save()
 
-            # ✅ Handle deleted image IDs (from JavaScript)
-            to_delete = request.POST.getlist('deleted_images[]')
-            if to_delete:
-                HotelImage.objects.filter(id__in=to_delete, hotel=hotel).delete()
+            # deletions
+            if to_delete_ids:
+                HotelImage.objects.filter(hotel=hotel, id__in=to_delete_ids).delete()
 
-            # ✅ Handle base64 images
+            # new file uploads
+            for f in upload_files:
+                try:
+                    HotelImage.objects.create(hotel=hotel, image=f)
+                except Exception as e:
+                    image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
+
+            # base64 fallback
             for name, value in request.POST.items():
-                if name.startswith('images-') and name.endswith('-base64'):
-                    try:
-                        if ';base64,' not in value:
-                            continue
-                        format, imgstr = value.split(';base64,')
-                        ext = format.split('/')[-1].strip().lower()
-                        if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                            continue
+                if not (name.startswith('images-') and name.endswith('-base64') and ';base64,' in value):
+                    continue
+                try:
+                    fmt, imgstr = value.split(';base64,')
+                    ext = (fmt.split('/')[-1] or 'jpg').lower()
+                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                        raise ValueError("Unsupported image type")
 
-                        decoded = base64.b64decode(imgstr)
-                        img_io = io.BytesIO(decoded)
-                        img_io.seek(0)
-                        Image.open(img_io).verify()
+                    decoded = base64.b64decode(imgstr)
+                    img_io = io.BytesIO(decoded)
+                    img_io.seek(0)
+                    Image.open(img_io).verify()
 
-                        img_data = ContentFile(decoded, name=f'hotel_image_{uuid.uuid4()}.{ext}')
-                        HotelImage.objects.create(hotel=hotel, image=img_data)
+                    img_data = ContentFile(decoded, name=f'hotel_image_{uuid.uuid4()}.{ext}')
+                    caption = request.POST.get(name.replace('-base64', '-caption'), '')
+                    HotelImage.objects.create(hotel=hotel, image=img_data, caption=caption)
+                except Exception as e:
+                    image_errors.append(str(e))
 
-                    except Exception as e:
-                        print(f"⚠️ Skipping invalid hotel image: {e}")
-                        continue
-
-            messages.success(request, "Hotel updated successfully.")
-            return redirect('hotelPartner:showHotel', hotel_id=hotel.id)
+        if image_errors:
+            messages.warning(request, "Hotel updated, but some images were skipped: " + "; ".join(image_errors))
         else:
-            messages.error(request, "Please correct the errors below.")
-    else:
-        form = HotelForm(instance=hotel)
-        formset = HotelImageFormSet(instance=hotel, prefix='images')
+            messages.success(request, "Hotel updated successfully.")
+        return redirect('hotelPartner:showHotel', hotel_id=hotel.id)
 
-    context = {
-        'form': form,
-        'image_formset': formset,
-        'hotel': hotel,
-        'existing_images': hotel.images.all(),
-    }
-
-    return render(request, 'partners/pages/hotel/hotels/edit.html', context)
+    # GET
+    form = HotelForm(instance=hotel)
+    return render(
+        request,
+        'partners/pages/hotel/hotels/edit.html',
+        {
+            'form': form,
+            'hotel': hotel,
+            'existing_images': hotel.images.all(),
+            'form_errors': {},
+        }
+    )
 
 @hotel_partner_required
 def deleteHotel(request, hotel_id):
