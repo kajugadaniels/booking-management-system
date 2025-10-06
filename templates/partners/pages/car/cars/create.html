@@ -4,36 +4,78 @@
 {% block content %}
 <div class="container-fluid mt-4">
   <h3 class="mb-4">Add New Car</h3>
-  <form method="post" enctype="multipart/form-data">
+
+  <!-- Error summary (top, readable) -->
+  {% if form_errors %}
+    <div class="alert alert-danger">
+      <div class="fw-semibold mb-2">Please review the following issues:</div>
+      <ul class="mb-0">
+        {% for field_label, errs in form_errors.items %}
+          {% for err in errs %}
+            <li><strong>{{ field_label }}</strong>: {{ err }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if messages %}
+    {% for m in messages %}
+      <div class="alert alert-{{ m.tags }} mb-3">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" id="car-create-form" novalidate>
     {% csrf_token %}
-    
+
     <!-- 🚘 Car Details -->
     <div class="card p-4 mb-4">
-      <h5>Basic Car Information</h5>
+      <h5 class="mb-3">Basic Car Information</h5>
+
       <div class="row g-3">
         {% for field in form %}
+          {% comment %}
+            Decide column span & add badges:
+              - Show "Required" if field.field.required else "Optional"
+              - Keep field.errors inline too
+          {% endcomment %}
           {% if field.name == "description" %}
-            <div class="col-md-12">
-              <label class="form-label">{{ field.label }}</label>
+            <div class="col-12">
+              <label class="form-label d-flex align-items-center justify-content-between">
+                <span>{{ field.label }}</span>
+                <small class="req-badge {% if field.field.required %}required{% else %}optional{% endif %}">
+                  {% if field.field.required %}Required{% else %}Optional{% endif %}
+                </small>
+              </label>
               {{ field }}
               {% if field.errors %}
-                <div class="text-danger small">{{ field.errors|striptags }}</div>
+                <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
               {% endif %}
             </div>
-          {% elif field.name == "body" or field.name == "engine_capacity" or field.name == "mileage" or field.name == "price_per_day" %}
+          {% elif field.name in "body engine_capacity mileage price_per_day"|split:" " %}
             <div class="col-md-3">
-              <label class="form-label">{{ field.label }}</label>
+              <label class="form-label d-flex align-items-center justify-content-between">
+                <span>{{ field.label }}</span>
+                <small class="req-badge {% if field.field.required %}required{% else %}optional{% endif %}">
+                  {% if field.field.required %}Required{% else %}Optional{% endif %}
+                </small>
+              </label>
               {{ field }}
               {% if field.errors %}
-                <div class="text-danger small">{{ field.errors|striptags }}</div>
+                <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
               {% endif %}
             </div>
           {% else %}
             <div class="col-md-4">
-              <label class="form-label">{{ field.label }}</label>
+              <label class="form-label d-flex align-items-center justify-content-between">
+                <span>{{ field.label }}</span>
+                <small class="req-badge {% if field.field.required %}required{% else %}optional{% endif %}">
+                  {% if field.field.required %}Required{% else %}Optional{% endif %}
+                </small>
+              </label>
               {{ field }}
               {% if field.errors %}
-                <div class="text-danger small">{{ field.errors|striptags }}</div>
+                <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
               {% endif %}
             </div>
           {% endif %}
@@ -43,99 +85,188 @@
 
     <!-- 🔧 Features -->
     <div class="card p-4 mb-4">
-      <h5>Select Features</h5>
-      {{ feature_formset.management_form }}
+      <h5 class="mb-3">Select Features <small class="req-badge optional">Optional</small></h5>
       <div class="row g-2">
-        {% for feature in feature_formset.empty_form.fields.feature.queryset %}
-          <div class="col-md-3">
-            <label class="form-check-label d-flex align-items-center">
-              <input type="checkbox" name="features-{{ forloop.counter0 }}-feature" value="{{ feature.id }}" class="form-check-input me-2">
-              {{ feature.name }}
+        {% for f in all_features %}
+          <div class="col-sm-6 col-md-4 col-lg-3">
+            <label class="form-check-label d-flex align-items-center gap-2">
+              <input
+                type="checkbox"
+                class="form-check-input"
+                name="features"
+                value="{{ f.id }}"
+                {% if f.id in selected_feature_ids %}checked{% endif %}
+              >
+              <span>{{ f.name }}</span>
             </label>
           </div>
+        {% empty %}
+          <div class="text-muted">No features configured yet.</div>
         {% endfor %}
       </div>
-      <input type="hidden" name="features-TOTAL_FORMS" value="{{ feature_formset.total_form_count }}">
-      <input type="hidden" name="features-INITIAL_FORMS" value="0">
-      <input type="hidden" name="features-MIN_NUM_FORMS" value="0">
-      <input type="hidden" name="features-MAX_NUM_FORMS" value="1000">
     </div>
 
-    <!-- 🖼️ Image Upload -->
+    <!-- 🖼️ Images (no external libs) -->
     <div class="card p-4 mb-4">
-      <h5>Upload Car Images</h5>
-      {{ image_formset.management_form }}
-      <div class="dropzone" id="carImageDropzone"></div>
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h5 class="mb-0">Upload Car Images</h5>
+        <small class="text-muted">You can select multiple files</small>
+      </div>
 
-      <!-- Will be filled by JS -->
-      <div id="image-input-container" style="display: none;"></div>
+      <input
+        id="images"
+        type="file"
+        name="images"
+        accept="image/*"
+        multiple
+        class="form-control"
+      />
+
+      <div id="image-previews" class="mt-3 d-flex flex-wrap gap-3"></div>
+
+      <!-- Base64 fallback container (only filled if you decide to use it later) -->
+      <div id="image-input-container" style="display:none;"></div>
+
+      <div class="form-text mt-2">
+        Max size ~5MB each. Supported: JPG, PNG, GIF, WEBP.
+      </div>
     </div>
 
     <div class="text-end">
-      <button type="submit" class="btn btn-primary">Save Car</button>
+      <button type="submit" class="btn btn-primary px-4">Save Car</button>
     </div>
   </form>
 </div>
 
-<!-- ✅ DropzoneJS CDN -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.css"/>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.js"></script>
-
-<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    if (document.getElementById('id_description')) {
-      CKEDITOR.replace('id_description');
-    }
-  });
-</script>
-
-<script>
-  Dropzone.autoDiscover = false;
-
-  const dropzone = new Dropzone("#carImageDropzone", {
-    url: "#", // Dummy since we're not uploading via AJAX
-    autoProcessQueue: false,
-    uploadMultiple: true,
-    addRemoveLinks: true,
-    maxFilesize: 5, // MB
-    acceptedFiles: 'image/*',
-    parallelUploads: 10,
-    dictDefaultMessage: "Drop images here or click to upload",
-    init: function () {
-      this.on("addedfile", function (file) {
-        const reader = new FileReader();
-        reader.onload = function (event) {
-          const base64Data = event.target.result;
-
-          // Create a hidden input with base64 image data
-          const inputIndex = document.querySelectorAll('#image-input-container input[type="hidden"]').length;
-
-          const input = document.createElement('input');
-          input.type = 'hidden';
-          input.name = `images-${inputIndex}-base64`;
-          input.value = base64Data;
-
-          document.getElementById('image-input-container').appendChild(input);
-        };
-
-        reader.readAsDataURL(file);
-      });
-
-      this.on("removedfile", function (file) {
-        // Optional: logic to remove from container
-      });
-    }
-  });
-</script>
-
 <style>
-  .dropzone {
-    border: 2px dashed #0d6efd;
-    padding: 2rem;
-    border-radius: 10px;
-    background-color: #f8f9fa;
+  .req-badge {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    line-height: 1.4;
+  }
+  .req-badge.required { background: #fdecea; color: #b42318; }
+  .req-badge.optional { background: #eef4ff; color: #1e40af; }
+  #image-previews img {
+    display: block;
+    width: 140px;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+  }
+  #image-previews .preview {
+    position: relative;
+  }
+  #image-previews .remove {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+    line-height: 24px;
     text-align: center;
+    cursor: pointer;
+    background: #111827;
+    color: #fff;
   }
 </style>
+
+<script>
+  // Hide the "Required" badge once a required field is filled (and show it again if emptied).
+  (function () {
+    const form = document.getElementById('car-create-form');
+    const track = (input) => {
+      try {
+        const wrapper = input.closest('.col-md-4, .col-md-3, .col-12');
+        if (!wrapper) return;
+        const badge = wrapper.querySelector('.req-badge.required');
+        if (!badge) return;
+        const val = (input.type === 'checkbox' || input.type === 'radio')
+          ? input.checked
+          : (input.value || '').trim().length > 0;
+        badge.style.visibility = val ? 'hidden' : 'visible';
+      } catch (e) {}
+    };
+    if (form) {
+      form.querySelectorAll('input, select, textarea').forEach(el => {
+        // initial
+        track(el);
+        el.addEventListener('input', () => track(el));
+        el.addEventListener('change', () => track(el));
+      });
+    }
+  })();
+
+  // Simple image previews with remove buttons (client-side only)
+  (function () {
+    const input = document.getElementById('images');
+    const previews = document.getElementById('image-previews');
+
+    if (!input || !previews) return;
+
+    const maxSize = 5 * 1024 * 1024; // 5MB
+
+    function addPreview(file, index) {
+      const url = URL.createObjectURL(file);
+      const wrap = document.createElement('div');
+      wrap.className = 'preview';
+      wrap.dataset.index = index;
+
+      const img = document.createElement('img');
+      img.src = url;
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove';
+      remove.textContent = '×';
+      remove.addEventListener('click', () => {
+        // Remove from DataTransfer (rebuild FileList)
+        const dt = new DataTransfer();
+        Array.from(input.files).forEach((f, i) => {
+          if (i !== index) dt.items.add(f);
+        });
+        input.files = dt.files;
+
+        // Re-render all previews
+        renderPreviews();
+      });
+
+      wrap.appendChild(img);
+      wrap.appendChild(remove);
+      previews.appendChild(wrap);
+    }
+
+    function renderPreviews() {
+      previews.innerHTML = '';
+      Array.from(input.files).forEach((file, idx) => addPreview(file, idx));
+    }
+
+    input.addEventListener('change', () => {
+      // Filter out too-large or unsupported files
+      const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      const dt = new DataTransfer();
+      const rejected = [];
+
+      Array.from(input.files).forEach((f) => {
+        if (!allowed.includes(f.type)) {
+          rejected.push(`${f.name}: unsupported type`);
+        } else if (f.size > maxSize) {
+          rejected.push(`${f.name}: too large (>5MB)`);
+        } else {
+          dt.items.add(f);
+        }
+      });
+
+      if (rejected.length) {
+        alert('Some images were skipped:\n- ' + rejected.join('\n- '));
+      }
+      input.files = dt.files;
+      renderPreviews();
+    });
+  })();
+</script>
 {% endblock %}
