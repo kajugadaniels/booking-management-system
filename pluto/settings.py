@@ -18,7 +18,7 @@ def _env_bool(name: str, default: bool = False) -> bool:
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-5_i%@9rq^#@p8)2#qx0#401ofqe=(6h5&uzf57@zo92uyv%@d_')
 
 # Respect .env DEBUG=0/1
-DEBUG = True
+DEBUG = False
 
 # Hosts / CSRF
 ALLOWED_HOSTS = ['*']
@@ -83,16 +83,16 @@ TEMPLATES = [
 WSGI_APPLICATION = 'pluto.wsgi.application'
 
 # Database (Postgres via .env)
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': os.getenv("POSTGRES_DB", ""),
-#         'USER': os.getenv("POSTGRES_USER", ""),
-#         'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
-#         'HOST': os.getenv("POSTGRES_HOST", ""),
-#         'PORT': os.getenv("POSTGRES_PORT", ""),
-#     }
-# }
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.getenv("POSTGRES_DB", ""),
+        'USER': os.getenv("POSTGRES_USER", ""),
+        'PASSWORD': os.getenv("POSTGRES_PASSWORD", ""),
+        'HOST': os.getenv("POSTGRES_HOST", ""),
+        'PORT': os.getenv("POSTGRES_PORT", ""),
+    }
+}
 
 # DATABASES = {
 #     "default": {
@@ -105,12 +105,12 @@ WSGI_APPLICATION = 'pluto.wsgi.application'
 #     }
 # }
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
-}
+# DATABASES = {
+#     "default": {
+#         "ENGINE": "django.db.backends.sqlite3",
+#         "NAME": BASE_DIR / "db.sqlite3",
+#     }
+# }
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
