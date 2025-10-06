@@ -18,7 +18,7 @@ def _env_bool(name: str, default: bool = False) -> bool:
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-5_i%@9rq^#@p8)2#qx0#401ofqe=(6h5&uzf57@zo92uyv%@d_')
 
 # Respect .env DEBUG=0/1
-DEBUG = False
+DEBUG = True
 
 # Hosts / CSRF
 ALLOWED_HOSTS = ['*']
