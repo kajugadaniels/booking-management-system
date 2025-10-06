@@ -4,28 +4,58 @@
 {% block content %}
 <div class="container-fluid mt-4">
   <h3 class="mb-4">Add New Hotel</h3>
-  <form method="POST" enctype="multipart/form-data">
+
+  {% if form_errors %}
+    <div class="alert alert-danger">
+      <div class="fw-semibold mb-2">Please review the following issues:</div>
+      <ul class="mb-0">
+        {% for field_label, errs in form_errors.items %}
+          {% for err in errs %}
+            <li><strong>{{ field_label }}</strong>: {{ err }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if messages %}
+    {% for m in messages %}
+      <div class="alert alert-{{ m.tags }} mb-3">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="POST" enctype="multipart/form-data" id="hotel-create-form" novalidate>
     {% csrf_token %}
 
     <!-- 🏨 Hotel Details -->
     <div class="card p-4 mb-4">
-      <h5>Hotel Information</h5>
+      <h5 class="mb-3">Hotel Information</h5>
       <div class="row g-3">
         {% for field in form %}
           {% if field.name == "description" %}
-            <div class="col-md-12">
-              <label class="form-label">{{ field.label }}</label>
+            <div class="col-12">
+              <label class="form-label d-flex align-items-center justify-content-between">
+                <span>{{ field.label }}</span>
+                <small class="req-badge {% if field.field.required %}required{% else %}optional{% endif %}">
+                  {% if field.field.required %}Required{% else %}Optional{% endif %}
+                </small>
+              </label>
               {{ field }}
               {% if field.errors %}
-                <div class="text-danger small">{{ field.errors|striptags }}</div>
+                <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
               {% endif %}
             </div>
           {% else %}
             <div class="col-md-4">
-              <label class="form-label">{{ field.label }}</label>
+              <label class="form-label d-flex align-items-center justify-content-between">
+                <span>{{ field.label }}</span>
+                <small class="req-badge {% if field.field.required %}required{% else %}optional{% endif %}">
+                  {% if field.field.required %}Required{% else %}Optional{% endif %}
+                </small>
+              </label>
               {{ field }}
               {% if field.errors %}
-                <div class="text-danger small">{{ field.errors|striptags }}</div>
+                <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
               {% endif %}
             </div>
           {% endif %}
@@ -33,90 +63,153 @@
       </div>
     </div>
 
-    <!-- 🖼️ Hotel Images -->
+    <!-- 🖼️ Images -->
     <div class="card p-4 mb-4">
-      <h5>Upload Hotel Images</h5>
-      {{ image_formset.management_form }}
-      <div class="dropzone" id="hotelImageDropzone"></div>
-      <div id="image-input-container" style="display: none;"></div>
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h5 class="mb-0">Upload Hotel Images</h5>
+        <small class="text-muted">You can select multiple files</small>
+      </div>
+
+      <input id="images" type="file" name="images" accept="image/*" multiple class="form-control" />
+      <div id="image-previews" class="mt-3 d-flex flex-wrap gap-3"></div>
+
+      <!-- Optional base64 caption pairs if you decide to generate them client-side -->
+      <div id="image-input-container" style="display:none;"></div>
+
+      <div class="form-text mt-2">
+        Max size ~5MB each. Supported: JPG, PNG, GIF, WEBP.
+      </div>
     </div>
 
     <div class="text-end">
-      <button type="submit" class="btn btn-primary">Save Hotel</button>
+      <button type="submit" class="btn btn-primary px-4">Save Hotel</button>
     </div>
   </form>
 </div>
 
-<!-- ✅ DropzoneJS -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.css" />
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/dropzone.min.js"></script>
-
-<!-- ✅ CKEditor -->
-<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    if (document.getElementById('id_description')) {
-      CKEDITOR.replace('id_description');
-    }
-  });
-</script>
-
-<!-- ✅ Dropzone Logic -->
-<script>
-  Dropzone.autoDiscover = false;
-
-  const dropzone = new Dropzone("#hotelImageDropzone", {
-    url: "#", // Dummy target
-    autoProcessQueue: false,
-    uploadMultiple: true,
-    addRemoveLinks: true,
-    maxFilesize: 5, // MB
-    acceptedFiles: 'image/*',
-    parallelUploads: 10,
-    dictDefaultMessage: "Drop hotel images here or click to upload",
-    init: function () {
-      this.on("addedfile", function (file) {
-        const reader = new FileReader();
-        reader.onload = function (event) {
-          const base64Data = event.target.result;
-          const index = document.querySelectorAll('#image-input-container input[type="hidden"]').length;
-
-          const wrapper = document.createElement('div');
-          wrapper.classList.add('mb-2');
-
-          const imgInput = document.createElement('input');
-          imgInput.type = 'hidden';
-          imgInput.name = `images-${index}-base64`;
-          imgInput.value = base64Data;
-
-          const captionInput = document.createElement('input');
-          captionInput.type = 'text';
-          captionInput.name = `images-${index}-caption`;
-          captionInput.placeholder = 'Enter caption';
-          captionInput.className = 'form-control mt-1';
-
-          wrapper.appendChild(imgInput);
-          wrapper.appendChild(captionInput);
-
-          document.getElementById('image-input-container').appendChild(wrapper);
-        };
-        reader.readAsDataURL(file);
-      });
-
-      this.on("removedfile", function () {
-        // Optional: logic to remove base64 input
-      });
-    }
-  });
-</script>
-
 <style>
-  .dropzone {
-    border: 2px dashed #0d6efd;
-    padding: 2rem;
-    border-radius: 10px;
-    background-color: #f8f9fa;
+  .req-badge {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    line-height: 1.4;
+  }
+  .req-badge.required { background: #fdecea; color: #b42318; }
+  .req-badge.optional { background: #eef4ff; color: #1e40af; }
+  #image-previews img {
+    display: block;
+    width: 140px;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+  }
+  #image-previews .preview {
+    position: relative;
+  }
+  #image-previews .remove {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+    line-height: 24px;
     text-align: center;
+    cursor: pointer;
+    background: #111827;
+    color: #fff;
   }
 </style>
+
+<script>
+  // Hide "Required" badge when filled.
+  (function () {
+    const form = document.getElementById('hotel-create-form');
+    const track = (input) => {
+      try {
+        const wrapper = input.closest('.col-md-4, .col-12');
+        if (!wrapper) return;
+        const badge = wrapper.querySelector('.req-badge.required');
+        if (!badge) return;
+        const val = (input.type === 'checkbox' || input.type === 'radio')
+          ? input.checked
+          : (input.value || '').trim().length > 0;
+        badge.style.visibility = val ? 'hidden' : 'visible';
+      } catch (e) {}
+    };
+    if (form) {
+      form.querySelectorAll('input, select, textarea').forEach(el => {
+        track(el);
+        el.addEventListener('input', () => track(el));
+        el.addEventListener('change', () => track(el));
+      });
+    }
+  })();
+
+  // New image previews + remove (client-side)
+  (function () {
+    const input = document.getElementById('images');
+    const previews = document.getElementById('image-previews');
+
+    if (!input || !previews) return;
+
+    const maxSize = 5 * 1024 * 1024;
+    function addPreview(file, index) {
+      const url = URL.createObjectURL(file);
+      const wrap = document.createElement('div');
+      wrap.className = 'preview';
+      wrap.dataset.index = index;
+
+      const img = document.createElement('img');
+      img.src = url;
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove';
+      remove.textContent = '×';
+      remove.addEventListener('click', () => {
+        const dt = new DataTransfer();
+        Array.from(input.files).forEach((f, i) => {
+          if (i !== index) dt.items.add(f);
+        });
+        input.files = dt.files;
+        renderPreviews();
+      });
+
+      wrap.appendChild(img);
+      wrap.appendChild(remove);
+      previews.appendChild(wrap);
+    }
+
+    function renderPreviews() {
+      previews.innerHTML = '';
+      Array.from(input.files).forEach((file, idx) => addPreview(file, idx));
+    }
+
+    input.addEventListener('change', () => {
+      const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      const dt = new DataTransfer();
+      const rejected = [];
+
+      Array.from(input.files).forEach((f) => {
+        if (!allowed.includes(f.type)) {
+          rejected.push(`${f.name}: unsupported type`);
+        } else if (f.size > maxSize) {
+          rejected.push(`${f.name}: too large (>5MB)`);
+        } else {
+          dt.items.add(f);
+        }
+      });
+
+      if (rejected.length) {
+        alert('Some images were skipped:\n- ' + rejected.join('\n- '));
+      }
+      input.files = dt.files;
+      renderPreviews();
+    });
+  })();
+</script>
 {% endblock %}
