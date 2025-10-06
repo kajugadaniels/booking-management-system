@@ -1,5 +1,6 @@
 import random
 from base.models import *
+from account.utils import *
 from account.forms import *
 from account.models import *
 from datetime import timedelta
@@ -24,13 +25,10 @@ def getRegister(request):
             user.set_password(form.cleaned_data['password'])
             user.save()
 
-            # Send welcome email
+            # async welcome email (non-blocking)
             subject = 'Welcome to Pluto Booking!'
-            message = render_to_string('emails/welcome.html', {
-                'user': user,
-                'settings': site_settings
-            })
-            send_mail(subject, '', settings.EMAIL_HOST_USER, [user.email], html_message=message)
+            html = render_to_string('emails/welcome.html', {'user': user, 'settings': site_settings})
+            send_html_email_async(subject, html, [user.email])
 
             messages.success(request, "Account created successfully! Please log in.")
             return redirect('auth:getLogin')
@@ -41,7 +39,7 @@ def getRegister(request):
 
     context = {
         'settings': site_settings,
-        'form': form,
+        'form': form
     }
 
     return render(request, 'pages/auth/register.html', context)
@@ -76,6 +74,7 @@ def logoutUser(request):
     return redirect('auth:getLogin')
 
 def forgetPassword(request):
+    from base.models import Setting
     site_settings = Setting.objects.first()
     form = PasswordResetRequestForm()
 
@@ -88,15 +87,16 @@ def forgetPassword(request):
                 otp = f"{random.randint(100000, 999999)}"
                 user.reset_otp = otp
                 user.otp_created_at = timezone.now()
-                user.save()
+                user.save(update_fields=['reset_otp', 'otp_created_at'])
 
                 subject = 'Pluto Booking - Password Reset OTP'
-                message = render_to_string('emails/reset_otp.html', {
+                html = render_to_string('emails/reset_otp.html', {
                     'user': user,
                     'otp': otp,
                     'settings': site_settings,
                 })
-                send_mail(subject, '', settings.EMAIL_HOST_USER, [user.email], html_message=message)
+                # async email send (non-blocking + short timeout)
+                send_html_email_async(subject, html, [user.email])
 
                 messages.success(request, f"OTP has been sent to {user.email}.")
                 return redirect('auth:resetPassword', email=user.email)
