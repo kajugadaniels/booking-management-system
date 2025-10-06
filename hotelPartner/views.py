@@ -320,74 +320,124 @@ def getRooms(request):
 @hotel_partner_required
 def addRoom(request):
     """
-    Create a new hotel room for a hotel owned by the current partner.
-    Includes image and amenity formsets and handles Dropzone base64 uploads.
+    Create a new room for one of the partner's hotels:
+      - Basic fields via HotelRoomForm (hotel assigned from a visible <select>)
+      - Amenities via POST list "amenities"
+      - Images via <input type="file" multiple> (plus base64 fallback)
+      - Detailed error summary
     """
-    hotels_qs = request.user.hotels.all()
-
+    hotels_qs = request.user.hotels.all().order_by('name')
     if not hotels_qs.exists():
         messages.error(request, "You must add at least one hotel before adding rooms.")
         return redirect('hotelPartner:getHotels')
 
+    amenities_qs = Amenity.objects.all().order_by('name')
+
     if request.method == 'POST':
         form = HotelRoomForm(request.POST)
-        form.fields['hotel'] = forms.ModelChoiceField(queryset=hotels_qs)
+        # hotel selection from a regular <select name="hotel">
+        selected_hotel_id = (request.POST.get('hotel') or '').strip()
 
-        image_formset = RoomImageFormSet(request.POST, request.FILES, instance=form.instance, prefix='images')
-        amenity_formset = RoomAmenityFormSet(request.POST, instance=form.instance, prefix='amenities')
+        # parse amenities
+        try:
+            selected_amenity_ids = list({int(x) for x in request.POST.getlist('amenities') if str(x).isdigit()})
+        except Exception:
+            selected_amenity_ids = []
 
-        selected_hotel_id = request.POST.get('hotel')
+        # parse images
+        upload_files = request.FILES.getlist('images')
+        base64_payloads = [
+            v for k, v in request.POST.items()
+            if k.startswith('images-') and k.endswith('-base64') and ';base64,' in v
+        ]
+
+        # attach hotel to instance (validate later)
+        room_hotel = None
         if selected_hotel_id:
             try:
-                form.instance.hotel = hotels_qs.get(pk=selected_hotel_id)
-            except:
-                form.add_error(None, "Invalid hotel selection.")
+                room_hotel = hotels_qs.get(pk=selected_hotel_id)
+                form.instance.hotel = room_hotel
+            except Hotel.DoesNotExist:
+                # handled in error summary below
+                pass
 
-        if form.is_valid() and amenity_formset.is_valid():
-            room = form.save()
-            image_formset.instance = room
-            amenity_formset.instance = room
-            image_formset.save()
-            amenity_formset.save()
+        form_errors = {}
+        if not room_hotel:
+            form_errors['Hotel'] = ["Please select a valid hotel you own."]
 
-            # ✅ Handle Dropzone base64 uploads
+        if not form.is_valid() or form_errors:
+            # collect form errors (field → messages)
+            for field_name, errs in form.errors.items():
+                try:
+                    label = form.fields[field_name].label or field_name
+                except Exception:
+                    label = field_name
+                form_errors.setdefault(label, [])
+                form_errors[label].extend([str(e) for e in errs])
+
+            context = {
+                'form': form,
+                'hotels': hotels_qs,
+                'amenities': amenities_qs,
+                'selected_hotel_id': selected_hotel_id,
+                'selected_amenity_ids': set(selected_amenity_ids),
+                'form_errors': form_errors,
+            }
+            messages.error(request, "Please fix the errors below and resubmit.")
+            return render(request, 'partners/pages/hotel/rooms/create.html', context)
+
+        image_errors = []
+        with transaction.atomic():
+            room = form.save(commit=False)
+            room.hotel = room_hotel
+            room.save()
+
+            # save amenities
+            valid_amenity_ids = set(Amenity.objects.filter(id__in=selected_amenity_ids).values_list('id', flat=True))
+            if valid_amenity_ids:
+                RoomAmenity.objects.bulk_create([
+                    RoomAmenity(room=room, amenity_id=aid) for aid in valid_amenity_ids
+                ])
+
+            # save uploaded files
+            for f in upload_files:
+                try:
+                    RoomImage.objects.create(room=room, image=f)
+                except Exception as e:
+                    image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
+
+            # save base64 images (optional)
             for name, value in request.POST.items():
-                if name.startswith('images-') and name.endswith('-base64'):
-                    try:
-                        if ';base64,' not in value:
-                            continue
-                        format, imgstr = value.split(';base64,')
-                        ext = format.split('/')[-1].strip().lower()
-                        if ext not in ['jpg', 'jpeg', 'png', 'webp']:
-                            continue
+                if not (name.startswith('images-') and name.endswith('-base64') and ';base64,' in value):
+                    continue
+                try:
+                    fmt, imgstr = value.split(';base64,')
+                    ext = (fmt.split('/')[-1] or 'jpg').lower()
+                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                        raise ValueError("Unsupported image type")
+                    decoded = base64.b64decode(imgstr)
+                    img = io.BytesIO(decoded); img.seek(0); Image.open(img).verify()
+                    img_data = ContentFile(decoded, name=f'room_image_{uuid.uuid4()}.{ext}')
+                    caption = request.POST.get(name.replace('-base64', '-caption'), '')
+                    RoomImage.objects.create(room=room, image=img_data, caption=caption)
+                except Exception as e:
+                    image_errors.append(str(e))
 
-                        decoded = base64.b64decode(imgstr)
-                        img_io = io.BytesIO(decoded)
-                        img_io.seek(0)
-                        Image.open(img_io).verify()
-
-                        img_file = ContentFile(decoded, name=f'room_image_{uuid.uuid4()}.{ext}')
-                        caption = request.POST.get(name.replace('-base64', '-caption'), '')
-
-                        RoomImage.objects.create(room=room, image=img_file, caption=caption)
-                    except Exception as e:
-                        print(f"⚠️ Invalid image skipped: {e}")
-                        continue
-
-            messages.success(request, "Room added successfully.")
-            return redirect('hotelPartner:getRooms')
+        if image_errors:
+            messages.warning(request, "Room saved, but some images were skipped: " + "; ".join(image_errors))
         else:
-            messages.error(request, "Please correct the errors below.")
-    else:
-        form = HotelRoomForm()
-        form.fields['hotel'] = forms.ModelChoiceField(queryset=hotels_qs)
-        image_formset = RoomImageFormSet(prefix='images')
-        amenity_formset = RoomAmenityFormSet(prefix='amenities')
+            messages.success(request, "Room added successfully.")
+        return redirect('hotelPartner:getRooms')
 
+    # GET
+    form = HotelRoomForm()
     context = {
         'form': form,
-        'image_formset': image_formset,
-        'amenity_formset': amenity_formset,
+        'hotels': hotels_qs,
+        'amenities': amenities_qs,
+        'selected_hotel_id': '',
+        'selected_amenity_ids': set(),
+        'form_errors': {},
     }
 
     return render(request, 'partners/pages/hotel/rooms/create.html', context)
@@ -419,7 +469,12 @@ def showRoom(request, room_id):
 @hotel_partner_required
 def editRoom(request, room_id):
     """
-    Edit a hotel room including room details, base64 image uploads, and amenity management.
+    Edit a room:
+      - Basic fields via form
+      - Amenities via POST list "amenities"
+      - Add new images (file + base64 fallback)
+      - Delete existing images via hidden 'deleted_images' (comma-sep ids)
+      - Detailed error summary
     """
     room = get_object_or_404(
         HotelRoom.objects.select_related('hotel'),
@@ -427,62 +482,109 @@ def editRoom(request, room_id):
         hotel__partner=request.user
     )
 
-    if request.method == 'POST':
-        form = HotelRoomForm(request.POST, instance=room)
-        image_formset = RoomImageFormSet(request.POST, request.FILES, instance=room, prefix='images')
-        amenity_formset = RoomAmenityFormSet(request.POST, instance=room, prefix='amenities')
-
-        if form.is_valid() and image_formset.is_valid() and amenity_formset.is_valid():
-            form.save()
-            image_formset.save()
-            amenity_formset.save()
-
-            # ✅ Delete images selected for removal
-            to_delete = request.POST.getlist('deleted_images[]')
-            if to_delete:
-                RoomImage.objects.filter(id__in=to_delete, room=room).delete()
-
-            # ✅ Add new base64 images
-            for name, value in request.POST.items():
-                if name.startswith('images-') and name.endswith('-base64'):
-                    try:
-                        if ';base64,' not in value:
-                            continue
-                        format, imgstr = value.split(';base64,')
-                        ext = format.split('/')[-1].strip().lower()
-                        if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                            continue
-
-                        decoded = base64.b64decode(imgstr)
-                        img_io = io.BytesIO(decoded)
-                        img_io.seek(0)
-                        Image.open(img_io).verify()
-
-                        img_data = ContentFile(decoded, name=f'room_image_{uuid.uuid4()}.{ext}')
-                        RoomImage.objects.create(room=room, image=img_data)
-
-                    except Exception as e:
-                        print(f"⚠️ Skipping invalid room image: {e}")
-                        continue
-
-            messages.success(request, "Room updated successfully.")
-            return redirect('hotelPartner:showRoom', room_id=room.id)
-        else:
-            messages.error(request, "Please correct the errors below.")
-    else:
-        form = HotelRoomForm(instance=room)
-        image_formset = RoomImageFormSet(instance=room, prefix='images')
-        amenity_formset = RoomAmenityFormSet(instance=room, prefix='amenities')
-
+    amenities_qs = Amenity.objects.all().order_by('name')
     selected_amenity_ids = set(room.room_amenities.values_list('amenity_id', flat=True))
 
+    if request.method == 'POST':
+        form = HotelRoomForm(request.POST, instance=room)
+
+        # incoming amenities
+        try:
+            new_selected_ids = list({int(x) for x in request.POST.getlist('amenities') if str(x).isdigit()})
+        except Exception:
+            new_selected_ids = []
+
+        # images
+        upload_files = request.FILES.getlist('images')
+        base64_payloads = [
+            v for k, v in request.POST.items()
+            if k.startswith('images-') and k.endswith('-base64') and ';base64,' in v
+        ]
+
+        # deletions
+        deleted_raw = (request.POST.get('deleted_images', '') or '').strip(',')
+        to_delete_ids = []
+        if deleted_raw:
+            try:
+                to_delete_ids = [int(x) for x in deleted_raw.split(',') if x.strip().isdigit()]
+            except Exception:
+                to_delete_ids = []
+
+        form_errors = {}
+        if not form.is_valid():
+            for field_name, errs in form.errors.items():
+                try:
+                    label = form.fields[field_name].label or field_name
+                except Exception:
+                    label = field_name
+                form_errors[label] = [str(e) for e in errs]
+
+            context = {
+                'form': form,
+                'room': room,
+                'existing_images': room.images.all(),
+                'amenities': amenities_qs,
+                'selected_amenity_ids': set(new_selected_ids) or selected_amenity_ids,
+                'form_errors': form_errors,
+            }
+            messages.error(request, "Please fix the errors below and resubmit.")
+            return render(request, 'partners/pages/hotel/rooms/edit.html', context)
+
+        image_errors = []
+        with transaction.atomic():
+            form.save()
+
+            # replace amenities
+            valid_ids = set(Amenity.objects.filter(id__in=new_selected_ids).values_list('id', flat=True))
+            RoomAmenity.objects.filter(room=room).delete()
+            if valid_ids:
+                RoomAmenity.objects.bulk_create([
+                    RoomAmenity(room=room, amenity_id=aid) for aid in valid_ids
+                ])
+            selected_amenity_ids = valid_ids
+
+            # delete requested images
+            if to_delete_ids:
+                RoomImage.objects.filter(room=room, id__in=to_delete_ids).delete()
+
+            # new file uploads
+            for f in upload_files:
+                try:
+                    RoomImage.objects.create(room=room, image=f)
+                except Exception as e:
+                    image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
+
+            # base64 fallback
+            for name, value in request.POST.items():
+                if not (name.startswith('images-') and name.endswith('-base64') and ';base64,' in value):
+                    continue
+                try:
+                    fmt, imgstr = value.split(';base64,')
+                    ext = (fmt.split('/')[-1] or 'jpg').lower()
+                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
+                        raise ValueError("Unsupported image type")
+                    decoded = base64.b64decode(imgstr)
+                    img = io.BytesIO(decoded); img.seek(0); Image.open(img).verify()
+                    img_data = ContentFile(decoded, name=f'room_image_{uuid.uuid4()}.{ext}')
+                    RoomImage.objects.create(room=room, image=img_data)
+                except Exception as e:
+                    image_errors.append(str(e))
+
+        if image_errors:
+            messages.warning(request, "Room updated, but some images were skipped: " + "; ".join(image_errors))
+        else:
+            messages.success(request, "Room updated successfully.")
+        return redirect('hotelPartner:showRoom', room_id=room.id)
+
+    # GET
+    form = HotelRoomForm(instance=room)
     context = {
         'form': form,
-        'image_formset': image_formset,
-        'amenity_formset': amenity_formset,
         'room': room,
         'existing_images': room.images.all(),
+        'amenities': amenities_qs,
         'selected_amenity_ids': selected_amenity_ids,
+        'form_errors': {},
     }
 
     return render(request, 'partners/pages/hotel/rooms/edit.html', context)
