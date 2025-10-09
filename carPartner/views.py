@@ -5,6 +5,7 @@ from PIL import Image
 from partner.models import *
 from payment.models import *
 from carPartner.forms import *
+from carPartner.utils import *
 from django.contrib import messages
 from django.db import transaction, models
 from django.core.paginator import Paginator
@@ -147,26 +148,16 @@ def addCar(request):
             # Save file uploads
             for f in upload_files:
                 try:
-                    CarImage.objects.create(car=car, image=f)
+                    safe_cf = process_uploaded_file_to_contentfile(f)
+                    CarImage.objects.create(car=car, image=safe_cf)
                 except Exception as e:
                     image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
 
-            # Save base64 uploads (fallback)
+            # Save base64 uploads (fallback, also sanitized)
             for payload in base64_payloads:
                 try:
-                    fmt, imgstr = payload.split(';base64,')
-                    ext = (fmt.split('/')[-1] or 'jpg').lower()
-                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                        raise ValueError("Unsupported image type")
-
-                    decoded = base64.b64decode(imgstr)
-                    # Validate it is an image
-                    img_io = io.BytesIO(decoded)
-                    img_io.seek(0)
-                    Image.open(img_io).verify()
-
-                    img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
-                    CarImage.objects.create(car=car, image=img_data)
+                    safe_cf = process_base64_to_contentfile(payload, base_name="car_image")
+                    CarImage.objects.create(car=car, image=safe_cf)
                 except Exception as e:
                     image_errors.append(str(e))
 
@@ -309,25 +300,16 @@ def editCar(request, car_id):
             # add newly uploaded files
             for f in upload_files:
                 try:
-                    CarImage.objects.create(car=car, image=f)
+                    safe_cf = process_uploaded_file_to_contentfile(f)
+                    CarImage.objects.create(car=car, image=safe_cf)
                 except Exception as e:
                     image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
 
-            # add base64 images (fallback)
+            # add base64 images (sanitize)
             for payload in base64_payloads:
                 try:
-                    fmt, imgstr = payload.split(';base64,')
-                    ext = (fmt.split('/')[-1] or 'jpg').lower()
-                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                        raise ValueError("Unsupported image type")
-
-                    decoded = base64.b64decode(imgstr)
-                    img_io = io.BytesIO(decoded)
-                    img_io.seek(0)
-                    Image.open(img_io).verify()
-
-                    img_data = ContentFile(decoded, name=f'car_image_{uuid.uuid4()}.{ext}')
-                    CarImage.objects.create(car=car, image=img_data)
+                    safe_cf = process_base64_to_contentfile(payload, base_name="car_image")
+                    CarImage.objects.create(car=car, image=safe_cf)
                 except Exception as e:
                     image_errors.append(str(e))
 
