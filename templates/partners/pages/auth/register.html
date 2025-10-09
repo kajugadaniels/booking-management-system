@@ -23,6 +23,19 @@
     <link rel="stylesheet" type="text/css" href="{% static 'partners/css/style.css' %}" />
     <link rel="stylesheet" type="text/css" href="{% static 'partners/css/responsive.css' %}" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
+    <style>
+        /* Password toggle (no external libs) */
+        .password-wrapper { position: relative; }
+        .password-wrapper input[type="password"],
+        .password-wrapper input[type="text"] { padding-right: 2.5rem; }
+        .toggle-pass {
+            position: absolute; right: .75rem; top: 50%; transform: translateY(-50%);
+            background: transparent; border: 0; padding: 0; line-height: 0; cursor: pointer; color: #6c757d;
+        }
+        .toggle-pass:hover { color: #111827; }
+        .toggle-pass:focus { outline: 2px solid #cbd5e1; border-radius: 4px; }
+        .toggle-pass .icon-eye, .toggle-pass .icon-eye-off { display: inline-block; vertical-align: middle; }
+    </style>
 </head>
 <body>
     <div class="container-fluid">
@@ -38,7 +51,7 @@
                     <!-- soft gradient overlay for contrast -->
                     <div style="position:absolute; inset:0; background:linear-gradient(135deg, rgba(0,0,0,.55), rgba(0,0,0,.25));"></div>
 
-                    <!-- top-left logo (update the src path if your logo file differs) -->
+                    <!-- top-left logo -->
                     <a href="/" aria-label="Pluto Booking"
                     style="
                         position: absolute; top: 24px; left: 24px; z-index: 1;
@@ -85,11 +98,59 @@
                                     </div>
                                     <div class="col-md-6 form-group">
                                         <label class="col-form-label">Password</label>
-                                        <div class="form-input position-relative">{{ form.password }}</div>
+                                        <div class="form-input password-wrapper">
+                                            {{ form.password }}
+                                            <button type="button"
+                                                class="toggle-pass"
+                                                aria-label="Show password"
+                                                title="Show/Hide password"
+                                                onclick="togglePassword('id_password', this)">
+                                                <!-- eye -->
+                                                <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+                                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/>
+                                                    <circle cx="12" cy="12" r="3"/>
+                                                </svg>
+                                                <!-- eye-off -->
+                                                <svg class="icon-eye-off" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+                                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+                                                    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                                    <path d="M1 1l22 22"/>
+                                                    <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a18.46 18.46 0 0 1-3.36 4.45"/>
+                                                    <path d="M14.12 14.12A3 3 0 0 1 9.88 9.88"/>
+                                                </svg>
+                                            </button>
+                                        </div>
                                     </div>
                                     <div class="col-md-6 form-group">
                                         <label class="col-form-label">Confirm Password</label>
-                                        <div class="form-input position-relative">{{ form.confirm_password }}</div>
+                                        <div class="form-input password-wrapper">
+                                            {{ form.confirm_password }}
+                                            <button type="button"
+                                                class="toggle-pass"
+                                                aria-label="Show password"
+                                                title="Show/Hide password"
+                                                onclick="togglePassword('id_confirm_password', this)">
+                                                <!-- eye -->
+                                                <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+                                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/>
+                                                    <circle cx="12" cy="12" r="3"/>
+                                                </svg>
+                                                <!-- eye-off -->
+                                                <svg class="icon-eye-off" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+                                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+                                                    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                                    <path d="M1 1l22 22"/>
+                                                    <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a18.46 18.46 0 0 1-3.36 4.45"/>
+                                                    <path d="M14.12 14.12A3 3 0 0 1 9.88 9.88"/>
+                                                </svg>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                                 <p class="mt-2 mb-3 text-sm">
@@ -108,15 +169,32 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
     <script>
-            toastr.options = {
-                    "positionClass": "toast-top-right",
-                    "timeOut": "5000",
-            };
-            {% if messages %}
-                    {% for msg in messages %}
-                            toastr["{{ msg.tags }}"]("{{ msg }}");
-                    {% endfor %}
-            {% endif %}
+        toastr.options = {
+            "positionClass": "toast-top-right",
+            "timeOut": "5000",
+        };
+        {% if messages %}
+            {% for msg in messages %}
+                toastr["{{ msg.tags }}"]("{{ msg }}");
+            {% endfor %}
+        {% endif %}
+    </script>
+
+    <script>
+        function togglePassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const eye = btn.querySelector('.icon-eye');
+            const eyeOff = btn.querySelector('.icon-eye-off');
+            const isHidden = input.getAttribute('type') === 'password';
+            input.setAttribute('type', isHidden ? 'text' : 'password');
+            if (eye && eyeOff) {
+                eye.style.display = isHidden ? 'none' : '';
+                eyeOff.style.display = isHidden ? '' : 'none';
+            }
+            btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+            btn.title = isHidden ? 'Hide password' : 'Show password';
+        }
     </script>
 
     <script src="{% static 'partners/js/jquery.min.js' %}"></script>
