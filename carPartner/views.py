@@ -2,10 +2,10 @@ import io
 import uuid
 import base64
 from PIL import Image
+from base.utils import *
 from partner.models import *
 from payment.models import *
 from carPartner.forms import *
-from carPartner.utils import *
 from django.contrib import messages
 from django.db import transaction, models
 from django.core.paginator import Paginator
