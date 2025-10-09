@@ -2,6 +2,7 @@ import io
 import uuid
 import base64
 from PIL import Image
+from base.utils import *
 from hotel.models import *
 from partner.models import *
 from payment.models import *
@@ -120,28 +121,19 @@ def addHotel(request):
             # file uploads
             for f in upload_files:
                 try:
-                    HotelImage.objects.create(hotel=hotel, image=f)
+                    safe_cf = process_uploaded_file_to_contentfile(f)
+                    HotelImage.objects.create(hotel=hotel, image=safe_cf)
                 except Exception as e:
                     image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
 
-            # base64 fallback (with optional caption)
+            # ✅ Sanitize & save base64 uploads (respect caption)
             for name, value in request.POST.items():
                 if not (name.startswith('images-') and name.endswith('-base64') and ';base64,' in value):
                     continue
                 try:
-                    fmt, imgstr = value.split(';base64,')
-                    ext = (fmt.split('/')[-1] or 'jpg').lower()
-                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                        raise ValueError("Unsupported image type")
-
-                    decoded = base64.b64decode(imgstr)
-                    img_io = io.BytesIO(decoded)
-                    img_io.seek(0)
-                    Image.open(img_io).verify()
-
-                    img_data = ContentFile(decoded, name=f'hotel_image_{uuid.uuid4()}.{ext}')
+                    safe_cf = process_base64_to_contentfile(value, base_name="hotel_image")
                     caption = request.POST.get(name.replace('-base64', '-caption'), '')
-                    HotelImage.objects.create(hotel=hotel, image=img_data, caption=caption)
+                    HotelImage.objects.create(hotel=hotel, image=safe_cf, caption=caption)
                 except Exception as e:
                     image_errors.append(str(e))
 
@@ -238,28 +230,19 @@ def editHotel(request, hotel_id):
             # new file uploads
             for f in upload_files:
                 try:
-                    HotelImage.objects.create(hotel=hotel, image=f)
+                    safe_cf = process_uploaded_file_to_contentfile(f)
+                    HotelImage.objects.create(hotel=hotel, image=safe_cf)
                 except Exception as e:
                     image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
 
-            # base64 fallback
+            # ✅ base64 fallback (sanitized)
             for name, value in request.POST.items():
                 if not (name.startswith('images-') and name.endswith('-base64') and ';base64,' in value):
                     continue
                 try:
-                    fmt, imgstr = value.split(';base64,')
-                    ext = (fmt.split('/')[-1] or 'jpg').lower()
-                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                        raise ValueError("Unsupported image type")
-
-                    decoded = base64.b64decode(imgstr)
-                    img_io = io.BytesIO(decoded)
-                    img_io.seek(0)
-                    Image.open(img_io).verify()
-
-                    img_data = ContentFile(decoded, name=f'hotel_image_{uuid.uuid4()}.{ext}')
+                    safe_cf = process_base64_to_contentfile(value, base_name="hotel_image")
                     caption = request.POST.get(name.replace('-base64', '-caption'), '')
-                    HotelImage.objects.create(hotel=hotel, image=img_data, caption=caption)
+                    HotelImage.objects.create(hotel=hotel, image=safe_cf, caption=caption)
                 except Exception as e:
                     image_errors.append(str(e))
 
@@ -402,24 +385,19 @@ def addRoom(request):
             # save uploaded files
             for f in upload_files:
                 try:
-                    RoomImage.objects.create(room=room, image=f)
+                    safe_cf = process_uploaded_file_to_contentfile(f)
+                    RoomImage.objects.create(room=room, image=safe_cf)
                 except Exception as e:
                     image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
 
-            # save base64 images (optional)
+            # ✅ base64 images (sanitized)
             for name, value in request.POST.items():
                 if not (name.startswith('images-') and name.endswith('-base64') and ';base64,' in value):
                     continue
                 try:
-                    fmt, imgstr = value.split(';base64,')
-                    ext = (fmt.split('/')[-1] or 'jpg').lower()
-                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                        raise ValueError("Unsupported image type")
-                    decoded = base64.b64decode(imgstr)
-                    img = io.BytesIO(decoded); img.seek(0); Image.open(img).verify()
-                    img_data = ContentFile(decoded, name=f'room_image_{uuid.uuid4()}.{ext}')
+                    safe_cf = process_base64_to_contentfile(value, base_name="room_image")
                     caption = request.POST.get(name.replace('-base64', '-caption'), '')
-                    RoomImage.objects.create(room=room, image=img_data, caption=caption)
+                    RoomImage.objects.create(room=room, image=safe_cf, caption=caption)
                 except Exception as e:
                     image_errors.append(str(e))
 
@@ -550,23 +528,18 @@ def editRoom(request, room_id):
             # new file uploads
             for f in upload_files:
                 try:
-                    RoomImage.objects.create(room=room, image=f)
+                    safe_cf = process_uploaded_file_to_contentfile(f)
+                    RoomImage.objects.create(room=room, image=safe_cf)
                 except Exception as e:
                     image_errors.append(f"{getattr(f, 'name', 'image')}: {e}")
 
-            # base64 fallback
+            # ✅ base64 fallback (sanitized)
             for name, value in request.POST.items():
                 if not (name.startswith('images-') and name.endswith('-base64') and ';base64,' in value):
                     continue
                 try:
-                    fmt, imgstr = value.split(';base64,')
-                    ext = (fmt.split('/')[-1] or 'jpg').lower()
-                    if ext not in ['jpg', 'jpeg', 'png', 'gif', 'webp']:
-                        raise ValueError("Unsupported image type")
-                    decoded = base64.b64decode(imgstr)
-                    img = io.BytesIO(decoded); img.seek(0); Image.open(img).verify()
-                    img_data = ContentFile(decoded, name=f'room_image_{uuid.uuid4()}.{ext}')
-                    RoomImage.objects.create(room=room, image=img_data)
+                    safe_cf = process_base64_to_contentfile(value, base_name="room_image")
+                    RoomImage.objects.create(room=room, image=safe_cf)
                 except Exception as e:
                     image_errors.append(str(e))
 
