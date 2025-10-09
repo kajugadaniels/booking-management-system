@@ -14,6 +14,8 @@ sudo -u www-data -H /var/www/pluto/venv/bin/python /var/www/pluto/manage.py chec
 
 sudo -u www-data -H /var/www/pluto/venv/bin/python /var/www/pluto/manage.py check --deploy
 
+sudo -u www-data -H /var/www/pluto/venv/bin/pip install --no-cache-dir -r /var/www/pluto/requirements/base.txt
+
 sudo systemctl daemon-reload
 sudo systemctl restart pluto-gunicorn
 sudo systemctl reload nginx
