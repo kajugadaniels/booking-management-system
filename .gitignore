@@ -1,5 +1,6 @@
 venv/
 staticfiles/
+media/
 # .env/
 # .env.production
 db.sqlite3db.sqlite3
