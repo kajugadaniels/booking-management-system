@@ -54,6 +54,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'pluto.middleware.PathScopedSessionMiddleware'
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -235,3 +236,15 @@ KPAY_CONNECT_TIMEOUT = float(os.getenv("KPAY_CONNECT_TIMEOUT", "5"))
 KPAY_READ_TIMEOUT = float(os.getenv("KPAY_READ_TIMEOUT", "20"))
 
 USD_RWF_RATE = float(os.getenv("USD_RWF_RATE", "1450"))
+
+# --- Path prefixes (optional, but nice to centralize) ---
+ADMIN_PATH_PREFIX = "/admin"
+PARTNER_PATH_PREFIXES = ["/partners", "/partner"]  # supports both
+
+# --- Session cookie names for parallel logins ---
+USER_SESSION_COOKIE_NAME = os.getenv("USER_SESSION_COOKIE_NAME", "sessionid")
+ADMIN_SESSION_COOKIE_NAME = os.getenv("ADMIN_SESSION_COOKIE_NAME", "admin_sessionid")
+PARTNER_SESSION_COOKIE_NAME = os.getenv("PARTNER_SESSION_COOKIE_NAME", "partner_sessionid")
+
+# Keep Django's SESSION_COOKIE_NAME aligned with the user site by default
+SESSION_COOKIE_NAME = USER_SESSION_COOKIE_NAME
