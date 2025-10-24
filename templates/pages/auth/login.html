@@ -18,9 +18,8 @@
               <div class="form-box">
                 <form method="POST">
                   {% csrf_token %}
-                  {{ form.non_field_errors }}
-
-                  <div class="form_boxes">{{ form.email.label_tag }}
+                  <div class="form_boxes">
+                    {{ form.email.label_tag }}
                     {{ form.email }}
                     {{ form.email.errors }}</div>
 
