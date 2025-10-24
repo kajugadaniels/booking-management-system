@@ -52,6 +52,12 @@ def getLogin(request):
         form = UserLoginForm(request.POST)
         if form.is_valid():
             user = form.cleaned_data.get('user')
+
+            # Defense-in-depth: ensure role is 'User' right before login
+            if getattr(user, "role", None) != "User":
+                messages.error(request, "Access denied: this portal is for end users only.")
+                return redirect('auth:getLogin')
+
             login(request, user)
             messages.success(request, f"Welcome back, {user.name}!")
             return redirect('base:home')  # Or any other landing page
