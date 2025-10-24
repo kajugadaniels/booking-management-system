@@ -119,3 +119,11 @@
     <!-- End Header Search -->
     <div id="nav-mobile"></div>
 </header>
+
+{# Immediate safeguard: if logged-in and not a plain end user, force logout #}
+{% if request.user.is_authenticated and (request.user.is_superuser or request.user.role != 'User') %}
+    <script>
+        // Use replace to avoid back button restoring the forbidden state
+        window.location.replace("{% url 'auth:getLogout' %}?reason=role_forbidden");
+    </script>
+{% endif %}
