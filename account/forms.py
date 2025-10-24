@@ -42,7 +42,11 @@ class UserRegistrationForm(forms.ModelForm):
             self.add_error('confirm_password', "Passwords do not match.")
         return cleaned_data
 
+
 class UserLoginForm(forms.Form):
+    """Login form restricted to account.User with role='User'."""
+    ALLOWED_ROLE = 'User'
+
     email = forms.EmailField(widget=forms.EmailInput(attrs={'placeholder': 'Enter your email'}))
     password = forms.CharField(widget=forms.PasswordInput(attrs={'placeholder': 'Enter your password'}))
 
@@ -53,17 +57,29 @@ class UserLoginForm(forms.Form):
 
         if email and password:
             user = authenticate(email=email, password=password)
+
             # only allow the primary User model here:
             from account.models import User as AccountUser
             if user is None or not isinstance(user, AccountUser):
                 raise forms.ValidationError("Invalid email or password.")
+
+            # role restriction (even superusers are rejected unless role == 'User')
+            if getattr(user, "role", None) != self.ALLOWED_ROLE:
+                raise forms.ValidationError(
+                    "Access denied: this portal is for end users only."
+                )
+
             if not user.is_active:
                 raise forms.ValidationError("This account is inactive.")
+
             cleaned_data['user'] = user
+
         return cleaned_data
+
 
 class PasswordResetRequestForm(forms.Form):
     email = forms.EmailField(widget=forms.EmailInput(attrs={'placeholder': 'Enter your registered email'}))
+
 
 class OTPVerificationForm(forms.Form):
     otp = forms.CharField(
