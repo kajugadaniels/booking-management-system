@@ -120,19 +120,11 @@
     <div id="nav-mobile"></div>
 </header>
 
-{# Guard: auto-logout anyone who isn't a plain end user (role='User') on public pages #}
+{# Auto-logout anyone who isn't a plain end-user (role='User') #}
 {% if request.user.is_authenticated %}
-    {% if request.user.is_superuser or request.user.role != 'User' %}
-        {# Skip admin and partner areas to avoid breaking their flows #}
-        {% if request.resolver_match and
-            request.resolver_match.app_name != 'admin' and
-            request.resolver_match.app_name != 'partners' and
-            request.resolver_match.app_name != 'hotelPartner' and
-            request.resolver_match.app_name != 'carPartner' %}
-        <script>
-            // Use replace to prevent back navigation into a forbidden state
-            window.location.replace("{% url 'auth:getLogout' %}?reason=role_forbidden");
-        </script>
-        {% endif %}
+    {% if request.user.is_superuser %}
+        <script>window.location.replace("{% url 'auth:getLogout' %}?reason=role_forbidden");</script>
+    {% elif request.user.role != 'User' %}
+        <script>window.location.replace("{% url 'auth:getLogout' %}?reason=role_forbidden");</script>
     {% endif %}
 {% endif %}
