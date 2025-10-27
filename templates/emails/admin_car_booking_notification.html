@@ -1,20 +1,39 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>New Contact Submission</title>
-</head>
-<body>
-    <h2>New Car Booking Received</h2>
-    <p><strong>{{ user.name }}</strong> has booked <strong>{{ car.name }}</strong>.</p>
+{% extends "layouts/email.html" %}
 
-    <ul>
-        <li>Email: {{ user.email }}</li>
-        <li>Pick Up Date: {{ booking.pickup_date }}</li>
-        <li>Drop Off Date: {{ booking.dropoff_date }}</li>
-        <li>Total: ${{ booking.total_price }}</li>
-    </ul>
+{% block title %}New Car Booking Received{% endblock %}
 
-    <p>Visit the admin panel to review and manage this booking.</p>
-</body>
-</html>
+{% block content %}
+    <div class="greeting">New Car Booking Received</div>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        <strong>{{ user.name }}</strong> has booked <strong>{{ car.name }}</strong>.
+    </p>
+
+    <div class="info-box" aria-labelledby="booking-details" style="background:#f8fafc; border:1px solid #e6eefb; padding:16px; border-radius:6px; margin-bottom:18px;">
+        <div id="booking-details" style="font-weight:700; margin-bottom:8px; color:#111827;">Booking Details</div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Email:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ user.email }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Pick Up Date:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.pickup_date }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Drop Off Date:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.dropoff_date }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0;">
+            <div class="label" style="color:#6b7280; font-size:13px;">Total:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">${{ booking.total_price }}</div>
+        </div>
+    </div>
+
+    <p style="font-size:14px; color:#374151; line-height:1.45;">
+        Visit the <a href="{{ SITE_URL|default:'#' }}" target="_blank" rel="noopener" style="color:#0b72eb;">admin panel</a> to review and manage this booking.
+    </p>
+{% endblock %}
