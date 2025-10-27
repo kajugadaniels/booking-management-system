@@ -1,15 +1,20 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>We Received Your Message</title>
-</head>
-<body>
-    <h2>Hello {{ contact.first_name }},</h2>
-    <p>Thank you for contacting Pluto Booking. We've received your message and will respond soon.</p>
-    <p><strong>Your message:</strong></p>
-    <p>{{ contact.message }}</p>
-    <br>
-    <p>— Pluto Booking Team</p>
-</body>
-</html>
+{% extends "layouts/email.html" %}
+
+{% block title %}We Received Your Message{% endblock %}
+
+{% block content %}
+    <div class="greeting">Hello {{ contact.first_name|default:"Valued User" }},</div>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        Thank you for contacting Pluto Booking. We've received your message and will respond to you shortly.
+    </p>
+
+    <div class="info-box" style="background:#f8fafc; border:1px solid #e6eefb; padding:16px; border-radius:6px; margin-bottom:18px;">
+        <div style="font-weight:700; margin-bottom:8px; color:#111827;">Your message</div>
+        <p style="margin:0; color:#111827;">{{ contact.message }}</p>
+    </div>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-top:0; line-height:1.45;">
+        Pluto Booking Team
+    </p>
+{% endblock %}
