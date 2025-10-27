@@ -1,18 +1,49 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>New Contact Submission</title>
-</head>
-<body>
-    <h2>Hello {{ user.name }},</h2>
-    <p>We’ve received your booking for <strong>{{ room.name }}</strong> at <strong>{{ hotel.name }}</strong>.</p>
-    <p>Check-in: <strong>{{ booking.check_in }}</strong><br>
-    Check-out: <strong>{{ booking.check_out }}</strong><br>
-    Guests: <strong>{{ booking.guests }}</strong></p>
-    <p>Total Price: <strong>${{ booking.total_price }}</strong></p>
+{% extends "layouts/email.html" %}
 
-    <p>We’ll keep you updated as we confirm your reservation.</p>
-    <p>Thank you for choosing Pluto Booking!</p>
-</body>
-</html>
+{% block title %}Booking Confirmation{% endblock %}
+
+{% block content %}
+    <div class="greeting">Hello {{ user.name|default:"Valued User" }}, 👋</div>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        We’ve received your booking for <strong>{{ room.name }}</strong> at <strong>{{ hotel.name }}</strong>.
+    </p>
+
+    <div class="info-box" aria-labelledby="booking-details" style="background:#f8fafc; border:1px solid #e6eefb; padding:16px; border-radius:6px; margin-bottom:18px;">
+        <div id="booking-details" style="font-weight:700; margin-bottom:8px; color:#111827;">Booking Details</div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Check-in:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.check_in }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Check-out:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.check_out }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Guests:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.guests }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0;">
+            <div class="label" style="color:#6b7280; font-size:13px;">Total Price:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">${{ booking.total_price }}</div>
+        </div>
+    </div>
+
+    <p style="margin-bottom:18px; color:#4b5563;">
+        We’ll keep you updated as we confirm your reservation.
+    </p>
+
+    <div class="cta" style="text-align:center; margin:20px 0;">
+        <a href="{{ SITE_URL|default:'#' }}" class="btn" style="padding:12px 20px; border-radius:8px; background:#0b72eb; color:#ffffff !important; font-weight:600; text-decoration:none; font-size:12px; display:inline-block;" target="_blank" rel="noopener">
+            Go to Pluto
+        </a>
+    </div>
+
+    <p class="small" style="font-size:12px; color:#000; margin-top:8px;">
+        Thank you for choosing Pluto Booking!
+    </p>
+{% endblock %}
