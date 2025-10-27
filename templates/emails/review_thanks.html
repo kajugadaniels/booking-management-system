@@ -1,13 +1,20 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>Review Received</title>
-</head>
-<body>
-    <h2>Thank you, {{ user.name }}!</h2>
-    <p>We appreciate you taking the time to review your stay in <strong>{{ room.name }}</strong>.</p>
-    <p>Your feedback helps us improve our services at <strong>Pluto Booking</strong>.</p>
-    <p>Warm regards,<br>Pluto Booking Team</p>
-</body>
-</html>
+{% extends "layouts/email.html" %}
+
+{% block title %}Thank You for Your Review{% endblock %}
+
+{% block content %}
+    <div class="greeting">Thank you, {{ user.name|default:"Valued User" }}! 👏</div>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        We appreciate you taking the time to review your stay in <strong>{{ room.name }}</strong>.
+    </p>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        Your feedback helps us improve our services at <strong>Pluto Booking</strong>.
+    </p>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        Warm regards,<br>
+        Pluto Booking Team
+    </p>
+{% endblock %}
