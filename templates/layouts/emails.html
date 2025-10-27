@@ -4,10 +4,10 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width,initial-scale=1">
-	<title>{% block title %}Pluto Notification{% endblock %}</title>
+	<title>{% block title %}Pluto Email{% endblock %}</title>
 
 	<style>
-		/* ============== Global Email Layout ============== */
+		/* =============== Safe Typography =============== */
         body,
         table,
         td,
@@ -15,7 +15,8 @@
         p,
         div,
         span {
-            font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+            font-family: "DM Sans", -apple-system, BlinkMacSystemFont,
+                "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
         }
 
         body {
@@ -89,23 +90,6 @@
             padding: 28px;
         }
 
-        .cta {
-            display: block;
-            text-align: center;
-            margin: 20px 0;
-        }
-
-        .btn {
-            padding: 12px 20px;
-            border-radius: 8px;
-            background: #0b72eb;
-            color: #ffffff !important;
-            font-weight: 600;
-            text-decoration: none;
-            font-size: 12px;
-            display: inline-block;
-        }
-
         .footer {
             padding: 18px 28px;
             font-size: 13px;
@@ -131,22 +115,24 @@
         }
 	</style>
 
-	{% block extra_styles %}{% endblock %}
+	<script>
+		// Provide SITE_URL globally inside all email templates
+		window.SITE_URL = "{{ SITE_URL|default:'' }}";
+	</script>
 </head>
-
 <body>
 	<div class="email-body">
 		<div class="email-container" role="article" aria-roledescription="email">
 
 			<!-- Header -->
-			<div class="header" role="presentation">
-				<div class="logo" role="img" aria-label="Pluto Booking logo">
+			<div class="header">
+				<div class="logo">
 					<img src="{{ SITE_URL }}{% static 'images/logo-w.png' %}" alt="Pluto Booking Logo" />
 					<div class="brand">Pluto</div>
 				</div>
 			</div>
 
-			<!-- Content -->
+			<!-- Content block -->
 			<div class="content">
 				{% block content %}{% endblock %}
 			</div>
@@ -156,8 +142,7 @@
 				<div>Pluto — Travel booking simplified</div>
 				<div style="margin-top:8px;">
 					<a href="https://plutobooking.com/contact" target="_blank" rel="noopener">Contact us</a>
-					&nbsp;•&nbsp;
-					<span style="color:#000;">If you need assistance, we're here to help.</span>
+					&nbsp;•&nbsp;<span style="color:#000;">If you need assistance, we're here to help.</span>
 				</div>
 				<div class="small">© {{ now|date:"Y" }} Pluto. All rights reserved.</div>
 			</div>
