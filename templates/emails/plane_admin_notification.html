@@ -1,18 +1,55 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>New Contact Submission</title>
-</head>
-<body>
-    <p>New plane booking request received:</p>
-    <ul>
-        <li><strong>User:</strong> {{ user.get_full_name }} ({{ user.email }})</li>
-        <li><strong>From:</strong> {{ booking.origin }}</li>
-        <li><strong>To:</strong> {{ booking.destination }}</li>
-        <li><strong>Date:</strong> {{ booking.departure_date }}</li>
-        <li><strong>Class:</strong> {{ booking.get_travel_class_display }}</li>
-        <li><strong>Notes:</strong> {{ booking.notes|default:"None" }}</li>
-    </ul>
-</body>
-</html>
+{% extends "layouts/email.html" %}
+
+{% block title %}New Plane Booking Request{% endblock %}
+
+{% block content %}
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        A new plane booking request has been received:
+    </p>
+
+    <div class="info-box" aria-labelledby="booking-details" style="background:#f8fafc; border:1px solid #e6eefb; padding:16px; border-radius:6px; margin-bottom:18px;">
+        <div id="booking-details" style="font-weight:700; margin-bottom:8px; color:#111827;">Booking details</div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">User:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">
+                {{ user.get_full_name }} ({{ user.email }})
+            </div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">From:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.origin }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">To:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.destination }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Date:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.departure_date }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Class:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.get_travel_class_display }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0;">
+            <div class="label" style="color:#6b7280; font-size:13px;">Notes:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ booking.notes|default:"None" }}</div>
+        </div>
+    </div>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        Visit the admin panel to review and manage this booking.
+    </p>
+
+    <div class="cta" style="text-align:center; margin:20px 0;">
+        <a href="{{ SITE_URL|default:'#' }}" class="btn" style="padding:12px 20px; border-radius:8px; background:#0b72eb; color:#ffffff !important; font-weight:600; text-decoration:none; font-size:12px; display:inline-block;" target="_blank" rel="noopener">
+            Go to Admin Panel
+        </a>
+    </div>
+{% endblock %}
