@@ -1,15 +1,43 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>New Contact Submission</title>
-</head>
-<body>
-    <h2>New Contact Submission</h2>
-    <p><strong>Name:</strong> {{ contact.first_name }} {{ contact.last_name }}</p>
-    <p><strong>Email:</strong> {{ contact.email }}</p>
-    <p><strong>Phone:</strong> {{ contact.phone }}</p>
-    <p><strong>Message:</strong></p>
-    <p>{{ contact.message }}</p>
-</body>
-</html>
+{% extends "layouts/email.html" %}
+
+{% block title %}New Contact Submission{% endblock %}
+
+{% block content %}
+    <div class="greeting">New Contact Submission</div>
+
+    <div class="info-box" aria-labelledby="contact-details" style="background:#f8fafc; border:1px solid #e6eefb; padding:16px; border-radius:6px; margin-bottom:18px;">
+        <div id="contact-details" style="font-weight:700; margin-bottom:8px; color:#111827;">Contact Details</div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Name:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">
+                {{ contact.first_name }} {{ contact.last_name }}
+            </div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Email:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ contact.email }}</div>
+        </div>
+
+        <div class="info-row" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed rgba(15,23,42,0.04);">
+            <div class="label" style="color:#6b7280; font-size:13px;">Phone:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600;">{{ contact.phone }}</div>
+        </div>
+
+        <div class="info-row" style="padding:8px 0;">
+            <div class="label" style="color:#6b7280; font-size:13px;">Message:</div>
+            <div class="value" style="color:#111827; font-size:14px; font-weight:600; white-space:pre-wrap;">{{ contact.message }}</div>
+        </div>
+    </div>
+
+    <p style="margin:0 0 8px 0; color:#4b5563;">
+        Visit the admin panel to review and manage this submission.
+    </p>
+
+    <div class="cta" style="text-align:center; margin:20px 0;">
+        <a href="{{ SITE_URL|default:'#' }}" class="btn" style="padding:12px 20px; border-radius:8px; background:#0b72eb; color:#ffffff !important; font-weight:600; text-decoration:none; font-size:12px; display:inline-block;" target="_blank" rel="noopener">
+            Go to Admin Panel
+        </a>
+    </div>
+{% endblock %}
