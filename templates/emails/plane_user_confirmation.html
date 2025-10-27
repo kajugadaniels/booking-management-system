@@ -1,13 +1,20 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>New Contact Submission</title>
-</head>
-<body>
-    <p>Hi {{ user.first_name }},</p>
-    <p>Thank you for your flight booking request from <strong>{{ booking.origin }}</strong> to <strong>{{ booking.destination }}</strong> on <strong>{{ booking.departure_date }}</strong>.</p>
-    <p>We’ll be in touch shortly to confirm the details.</p>
-    <p>Best regards,<br>{{ settings.site_name }} Team</p>
-</body>
-</html>
+{% extends "layouts/email.html" %}
+
+{% block title %}Flight Booking Confirmation{% endblock %}
+
+{% block content %}
+    <div class="greeting">Hi {{ user.first_name|default:"Valued User" }}, 👋</div>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        Thank you for your flight booking request from <strong>{{ booking.origin }}</strong> to <strong>{{ booking.destination }}</strong> on <strong>{{ booking.departure_date }}</strong>.
+    </p>
+
+    <p class="lead" style="font-size:14px; color:#374151; margin-bottom:18px; line-height:1.45;">
+        We’ll be in touch shortly to confirm the details.
+    </p>
+
+    <p class="small" style="font-size:12px; color:#000; margin-top:8px;">
+        Best regards,<br>
+        {{ settings.site_name|default:"Pluto" }} Team
+    </p>
+{% endblock %}
