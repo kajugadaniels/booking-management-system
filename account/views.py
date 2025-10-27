@@ -27,7 +27,13 @@ def getRegister(request):
 
             # async welcome email (non-blocking)
             subject = 'Welcome to Pluto Booking!'
-            html = render_to_string('emails/welcome.html', {'user': user, 'settings': site_settings})
+            
+            html = render_to_string('emails/welcome.html', {
+                'user': user,
+                'settings': site_settings,
+                'SITE_URL': dj_settings.SITE_URL or ''
+            })
+
             send_html_email_async(subject, html, [user.email])
 
             messages.success(request, "Account created successfully! Please log in.")
@@ -100,6 +106,7 @@ def forgetPassword(request):
                     'user': user,
                     'otp': otp,
                     'settings': site_settings,
+                    'SITE_URL': dj_settings.SITE_URL or ''
                 })
                 # async email send (non-blocking + short timeout)
                 send_html_email_async(subject, html, [user.email])
