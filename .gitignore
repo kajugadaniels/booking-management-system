@@ -1,18 +1,18 @@
 venv/
 staticfiles/
 media/
-# .env/
-# .env.production
+.env/
+.env.production
 db.sqlite3db.sqlite3
 # Secrets
-# .env
+.env
 *.secret
 *.key
 *.pem
 git-secret.*
 
 # Secrets
-# .env
+.env
 *.secret
 *.key
 *.pem
